@@ -33,4 +33,5 @@ Dispositivos: Android (Xiaomi/HyperOS) y web. Prioriza rendimiento y una interfa
 # Código
 - Componentes funcionales y pequeños. Evita animaciones pesadas en Android.
 - `async/await` para los datos. Errores con `console.error` y un toast (`lib/toast.ts`). Las acciones irreversibles usan `ConfirmSheet`.
+- Flujos con varias fases o estados excluyentes: usa máquinas explícitas en módulos puros `*Machine.ts` con `lib/machine.ts` (`useMachine`, `useSubmission`, `assertNever`) en vez de booleanos sueltos; consulta y mantén al día `docs/STATE_MACHINES.md`.
 - No metas claves privadas, `service_role` ni API keys en el código ni en el repo.

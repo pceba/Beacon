@@ -17,6 +17,7 @@ type Props = {
 export const MetaSheet = ({ title, name, notes, onSave }: Props) => {
   const [nameText, setNameText] = useState(name ?? '');
   const [notesText, setNotesText] = useState(notes);
+  const [focused, setFocused] = useState<'name' | 'notes' | null>(null);
   const withName = name !== undefined;
 
   return (
@@ -27,22 +28,26 @@ export const MetaSheet = ({ title, name, notes, onSave }: Props) => {
           accessibilityLabel="Nombre"
           value={nameText}
           onChangeText={setNameText}
+          onFocus={() => setFocused('name')}
+          onBlur={() => setFocused(null)}
           placeholder="Entreno"
           placeholderTextColor={Colors.text4}
           maxLength={60}
-          style={styles.input}
+          style={[styles.input, focused === 'name' ? styles.inputFocused : null]}
         />
       ) : null}
       <TextInput
         accessibilityLabel="Notas"
         value={notesText}
         onChangeText={setNotesText}
+        onFocus={() => setFocused('notes')}
+        onBlur={() => setFocused(null)}
         placeholder="Notas"
         placeholderTextColor={Colors.text4}
         multiline
         maxLength={500}
         autoFocus={!withName}
-        style={[styles.input, styles.notes]}
+        style={[styles.input, styles.notes, focused === 'notes' ? styles.inputFocused : null]}
       />
       <Button title="Guardar" onPress={() => onSave(nameText, notesText)} />
     </View>
@@ -51,15 +56,18 @@ export const MetaSheet = ({ title, name, notes, onSave }: Props) => {
 
 const styles = StyleSheet.create({
   wrap: { gap: Spacing.md },
-  title: { ...Type.headline, color: Colors.ink },
+  title: { ...Type.headline, fontSize: 21, color: Colors.ink },
   input: {
     ...Type.body,
     color: Colors.ink,
     backgroundColor: Colors.fill,
     borderRadius: Radius.md,
+    borderWidth: 1.5,
+    borderColor: Colors.hairline,
     minHeight: 52,
     paddingHorizontal: Spacing.md,
     paddingVertical: Spacing.md,
   },
-  notes: { minHeight: 96, textAlignVertical: 'top' },
+  inputFocused: { borderColor: Colors.accent, backgroundColor: Colors.surface },
+  notes: { minHeight: 100, textAlignVertical: 'top' },
 });

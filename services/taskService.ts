@@ -32,6 +32,12 @@ export const getTasksByDeadline = async (userId: string, from: string, to: strin
   return (data ?? []) as Task[];
 };
 
+export const getTaskById = async (userId: string, id: string): Promise<Task | null> => {
+  const { data, error } = await supabase.from('tasks').select('*').eq('user_id', userId).eq('id', id).maybeSingle();
+  if (error) throw error;
+  return (data as Task | null) ?? null;
+};
+
 export const createTask = async (
   userId: string,
   payload: Omit<Task, 'id' | 'user_id' | 'created_at'>,

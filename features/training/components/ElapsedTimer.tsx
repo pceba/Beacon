@@ -5,7 +5,7 @@ import { Type, tabular } from '../../../constants/typography';
 import { formatElapsed } from '../numbers';
 
 // Cronómetro aislado: solo él se repinta cada segundo, no la pantalla.
-export const ElapsedTimer = memo(({ startedAt }: { startedAt: string }) => {
+export const ElapsedTimer = memo(({ startedAt, color = Colors.ink }: { startedAt: string; color?: string }) => {
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
@@ -17,12 +17,12 @@ export const ElapsedTimer = memo(({ startedAt }: { startedAt: string }) => {
   const seconds = Number.isFinite(start) ? (now - start) / 1000 : 0;
 
   return (
-    <Text accessibilityRole="timer" accessibilityLabel="Tiempo de entreno" maxFontSizeMultiplier={1.3} style={styles.text}>
+    <Text accessibilityRole="timer" accessibilityLabel="Tiempo de entreno" maxFontSizeMultiplier={1.3} style={[styles.text, { color }]}>
       {formatElapsed(seconds)}
     </Text>
   );
 });
 
 const styles = StyleSheet.create({
-  text: { ...Type.bodyStrong, ...tabular, color: Colors.ink },
+  text: { ...Type.bodyStrong, fontSize: 14.5, ...tabular },
 });

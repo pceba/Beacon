@@ -5,6 +5,7 @@ import { useRefetchOnFocus } from '../../../hooks/useRefetchOnFocus';
 import { queryClient } from '../../../lib/query';
 import { toast } from '../../../lib/toast';
 import { defaultPreferences } from '../../../services/preferencesService';
+import { reconcileReminders } from '../../../services/reminders';
 import { Habit, HabitLog, NutritionLog, Task, Workout } from '../../../types/database';
 import { addDays, dayOf, fromKey, keyOf } from '../../../utils/dates';
 import { dayBrief } from '../../../utils/dayBrief';
@@ -98,6 +99,7 @@ export const useTodayData = () => {
   const openTasks = tasksQuery.data ?? NO_TASKS;
 
   const calories = useMemo(() => meals.reduce((sum, meal) => sum + (meal.calories ?? 0), 0), [meals]);
+  const proteinG = useMemo(() => Math.round(meals.reduce((sum, meal) => sum + (meal.protein_g ?? 0), 0)), [meals]);
   const moved = workouts.length > 0;
 
   const habitItems = useMemo<HabitItem[]>(() => {
@@ -123,10 +125,20 @@ export const useTodayData = () => {
 
   const habitsDone = habitItems.filter((item) => item.done).length;
 
-  const tasks = useMemo(
-    () => openTasks.filter((task) => !task.deadline || task.deadline.slice(0, 10) <= todayKey).slice(0, 5),
+  const todayOpenTasks = useMemo(
+    () => openTasks.filter((task) => !task.deadline || task.deadline.slice(0, 10) <= todayKey),
     [openTasks, todayKey],
   );
+  const tasks = useMemo(() => todayOpenTasks.slice(0, 5), [todayOpenTasks]);
+
+  const waterDone = prefs.waterMl > 0 && waterMl >= prefs.waterMl;
+  const habitsAllDone = habitItems.length > 0 && habitsDone >= habitItems.length;
+  const tasksAllDone = todayOpenTasks.length === 0;
+
+  useEffect(() => {
+    if (!ready) return;
+    reconcileReminders(todayKey, { waterDone, habitsDone: habitsAllDone, tasksDone: tasksAllDone });
+  }, [habitsAllDone, ready, tasksAllDone, todayKey, waterDone]);
 
   const brief = useMemo(
     () =>
@@ -158,6 +170,7 @@ export const useTodayData = () => {
     sleep,
     sleepId: sleepLog?.id ?? null,
     calories,
+    proteinG,
     moved,
     habitItems,
     habitsDone,

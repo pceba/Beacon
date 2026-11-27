@@ -1,5 +1,6 @@
 import React, { memo, useCallback, useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { ChevronRight } from 'lucide-react-native';
 import { Sparkline } from '../../../components/charts/Sparkline';
 import { Card } from '../../../components/ui/Card';
 import { DeltaPill } from '../../../components/ui/DeltaPill';
@@ -35,7 +36,7 @@ const StrengthRow = memo(({ exercise, onOpen }: { exercise: ExerciseSummary; onO
       accessibilityRole="button"
       accessibilityLabel={`${exercise.name}, mejor 1RM ${best ?? 'sin dato'} kilogramos`}
       onPress={open}
-      style={styles.row}
+      style={({ pressed }) => [styles.row, pressed ? styles.rowPressed : null]}
     >
       <View style={styles.copy}>
         <Text numberOfLines={1} style={styles.name}>
@@ -45,14 +46,16 @@ const StrengthRow = memo(({ exercise, onOpen }: { exercise: ExerciseSummary; onO
       </View>
       <Sparkline values={spark} color={Colors.workout} style={styles.spark} />
       {delta == null ? null : <DeltaPill delta={flat ? 0 : delta} label={flat ? 'igual' : `${delta < 0 ? '−' : ''}${formatFlexible(Math.abs(delta), 1)} kg`} />}
+      <ChevronRight color={Colors.text4} size={16} />
     </Pressable>
   );
 });
 
 const styles = StyleSheet.create({
-  row: { minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: 10, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: Colors.line },
+  row: { minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: 8, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: Colors.line },
+  rowPressed: { opacity: 0.72 },
   copy: { flex: 1, minWidth: 0, gap: 2 },
-  name: { ...Type.body, color: Colors.ink },
-  best: { ...tabular, fontFamily: 'Outfit_600SemiBold', fontSize: 15, color: Colors.ink },
-  spark: { width: 88 },
+  name: { ...Type.bodyStrong, fontSize: 15, color: Colors.ink },
+  best: { ...tabular, fontFamily: 'Outfit_600SemiBold', fontSize: 13.5, color: Colors.text2 },
+  spark: { width: 76 },
 });

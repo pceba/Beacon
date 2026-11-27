@@ -9,11 +9,27 @@ export const getHabits = async (userId: string): Promise<Habit[]> => {
   return (data ?? []) as Habit[];
 };
 
+export const getHabitById = async (userId: string, id: string): Promise<Habit | null> => {
+  const { data, error } = await supabase.from('habits').select('*').eq('user_id', userId).eq('id', id).maybeSingle();
+  if (error) throw error;
+  return (data as Habit | null) ?? null;
+};
+
 export const createHabit = async (
   userId: string,
   payload: Omit<Habit, 'id' | 'user_id' | 'created_at'>,
 ): Promise<Habit> => {
   const { data, error } = await supabase.from('habits').insert({ user_id: userId, ...payload }).select('*').single();
+  if (error) throw error;
+  return data as Habit;
+};
+
+export const updateHabit = async (
+  userId: string,
+  id: string,
+  payload: Partial<Omit<Habit, 'id' | 'user_id' | 'created_at'>>,
+): Promise<Habit> => {
+  const { data, error } = await supabase.from('habits').update(payload).eq('user_id', userId).eq('id', id).select('*').single();
   if (error) throw error;
   return data as Habit;
 };

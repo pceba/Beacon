@@ -1,25 +1,14 @@
-import { MutableRefObject, useCallback, useMemo, useRef, useState } from 'react';
+import { MutableRefObject, useCallback, useMemo, useRef } from 'react';
 import { light, selection, success } from '../../../lib/haptics';
+import { useMachine } from '../../../lib/machine';
 import { toast } from '../../../lib/toast';
 import { LoggedExercise, maxE1rm } from '../../../utils/exerciseProgress';
 import { ExerciseHandlers } from '../components/ExerciseCard';
 import { UntickedChoice } from '../components/FinishSheets';
-import { Anterior, previousSession, prSetIds, SessionSummary, summarizeSession } from '../sessionMath';
+import { Anterior, previousSession, prSetIds, summarizeSession } from '../sessionMath';
 import { planFinish, SessionState } from '../sessionReducer';
+import { isSessionFlowBusy, sessionFlowMachine } from '../sessionFlowMachine';
 import { SessionActions } from './useSession';
-
-export type SheetKind =
-  | 'workoutMenu'
-  | 'exerciseMenu'
-  | 'setMenu'
-  | 'exerciseNotes'
-  | 'workoutMeta'
-  | 'picker'
-  | 'confirmDiscard'
-  | 'unticked'
-  | 'confirmEmpty'
-  | 'summary'
-  | null;
 
 type Options = {
   actions: SessionActions;
@@ -35,19 +24,16 @@ type Options = {
 
 // Menús, selector y «Terminar» de la sesión. Las hojas se pintan en SessionSheets.
 export const useSessionFlow = ({ actions, stateRef, history, live, startRest, stopRest, toggleRest, close, saveAsRoutine }: Options) => {
-  const [sheet, setSheet] = useState<SheetKind>(null);
-  const [target, setTarget] = useState<{ exerciseId: string | null; setId: string | null }>({ exerciseId: null, setId: null });
-  const [pickerMode, setPickerMode] = useState<'multi' | 'single'>('multi');
-  const [untickedCount, setUntickedCount] = useState(0);
-  const [summary, setSummary] = useState<SessionSummary | null>(null);
-  const [busy, setBusy] = useState(false);
+  const { state, stateRef: flowRef, send } = useMachine(sessionFlowMachine);
   const celebrated = useRef(new Set<string>());
   const historyRef = useRef(history);
   historyRef.current = history;
   const liveRef = useRef(live);
   liveRef.current = live;
 
-  const closeSheet = useCallback(() => setSheet(null), []);
+  const closeSheet = useCallback(() => send({ type: 'CLOSE_SHEET' }), [send]);
+  const openWorkoutMenu = useCallback(() => send({ type: 'OPEN_WORKOUT_MENU' }), [send]);
+  const openAddPicker = useCallback(() => send({ type: 'OPEN_ADD_PICKER' }), [send]);
 
   const onToggle = useCallback(
     (exerciseId: string, setId: string, anterior: Anterior) => {
@@ -76,98 +62,89 @@ export const useSessionFlow = ({ actions, stateRef, history, live, startRest, st
         actions.copyToSet(exerciseId, setId, anterior);
       },
       onDelete: actions.removeSet,
-      onMenu: (exerciseId, setId) => {
-        setTarget({ exerciseId, setId });
-        setSheet('setMenu');
-      },
+      onMenu: (exerciseId, setId) => send({ type: 'OPEN_SET_MENU', exerciseId, setId }),
       onAddSet: actions.addSet,
-      onExerciseMenu: (exerciseId) => {
-        setTarget({ exerciseId, setId: null });
-        setSheet('exerciseMenu');
-      },
+      onExerciseMenu: (exerciseId) => send({ type: 'OPEN_EXERCISE_MENU', exerciseId }),
     }),
-    [actions, onToggle],
+    [actions, onToggle, send],
   );
-
-  const openPicker = useCallback((mode: 'multi' | 'single') => {
-    setPickerMode(mode);
-    setSheet('picker');
-  }, []);
 
   const onPick = useCallback(
     (names: string[]) => {
-      setSheet(null);
-      if (names.length === 0) return;
-      if (pickerMode === 'single') {
-        if (target.exerciseId) actions.patchExercise(target.exerciseId, { name: names[0] });
+      const current = flowRef.current;
+      send({ type: 'CLOSE_SHEET' });
+      if (names.length === 0 || current.phase !== 'picker') return;
+      if (current.mode === 'single') {
+        actions.patchExercise(current.exerciseId, { name: names[0] });
         return;
       }
       const counts = names.map((name) => Math.min(10, previousSession(historyRef.current, name)?.length ?? 1));
       actions.addExercises(names, counts);
     },
-    [actions, pickerMode, target.exerciseId],
+    [actions, flowRef, send],
   );
 
   const complete = useCallback(
     async (doneIds: string[], dropIds: string[]) => {
-      setBusy(true);
-      setSheet(null);
+      if (isSessionFlowBusy(flowRef.current)) return;
+      send({ type: 'START_FINISH' });
       try {
         await actions.finish(doneIds, dropIds);
         stopRest();
-        const state = stateRef.current;
-        setSummary(summarizeSession(state.exercises, historyRef.current, state.workout?.durationMinutes ?? 1));
-        setSheet('summary');
+        const session = stateRef.current;
+        const summary = summarizeSession(session.exercises, historyRef.current, session.workout?.durationMinutes ?? 1);
+        send({ type: 'FINISH_OK', summary });
       } catch (error) {
         console.error(error);
+        send({ type: 'FINISH_ERR' });
         toast.show({ message: 'No se ha podido terminar el entreno. Inténtalo otra vez.', kind: 'error' });
-      } finally {
-        setBusy(false);
       }
     },
-    [actions, stateRef, stopRest],
+    [actions, flowRef, send, stateRef, stopRest],
   );
 
   // Las series vacías se descartan sin preguntar; si no queda ninguna hecha, se ofrece descartar.
   const proceed = useCallback(
     (doneIds: string[], dropIds: string[]) => {
       if (planFinish(stateRef.current.exercises).done + doneIds.length === 0) {
-        setSheet('confirmEmpty');
+        send({ type: 'PROMPT_EMPTY' });
         return;
       }
       void complete(doneIds, dropIds);
     },
-    [complete, stateRef],
+    [complete, send, stateRef],
   );
 
   const requestFinish = useCallback(async () => {
-    if (busy) return;
+    if (flowRef.current.phase !== 'idle') return;
     await actions.flushAll();
+    if (flowRef.current.phase !== 'idle') return;
     const plan = planFinish(stateRef.current.exercises);
     if (plan.unticked.length) {
-      setUntickedCount(plan.unticked.length);
-      setSheet('unticked');
+      send({ type: 'PROMPT_UNTICKED', count: plan.unticked.length });
       return;
     }
     proceed([], plan.empty);
-  }, [actions, busy, proceed, stateRef]);
+  }, [actions, flowRef, proceed, send, stateRef]);
 
   const onUnticked = useCallback(
     (choice: UntickedChoice) => {
+      if (flowRef.current.phase !== 'unticked') return;
       if (choice === 'keep') {
-        setSheet(null);
+        send({ type: 'CLOSE_SHEET' });
         return;
       }
       const plan = planFinish(stateRef.current.exercises);
       if (choice === 'mark') proceed(plan.unticked, plan.empty);
       else proceed([], [...plan.unticked, ...plan.empty]);
     },
-    [proceed, stateRef],
+    [flowRef, proceed, send, stateRef],
   );
 
   const discard = useCallback(async () => {
-    setSheet(null);
-    setBusy(true);
+    const current = flowRef.current;
+    if (current.phase !== 'confirmDiscard' && current.phase !== 'confirmEmpty') return;
+    send({ type: 'START_DISCARD' });
     try {
       stopRest();
       await actions.discard();
@@ -177,70 +154,73 @@ export const useSessionFlow = ({ actions, stateRef, history, live, startRest, st
       console.error(error);
       toast.show({ message: 'No se ha podido borrar el entreno.', kind: 'error' });
     } finally {
-      setBusy(false);
+      send({ type: 'DISCARD_DONE' });
     }
-  }, [actions, close, stopRest]);
+  }, [actions, close, flowRef, send, stopRest]);
 
   const onWorkoutMenu = useCallback(
     (key: string) => {
-      if (key === 'meta') setSheet('workoutMeta');
+      if (key === 'meta') send({ type: 'OPEN_WORKOUT_META' });
       else if (key === 'rest') {
-        setSheet(null);
+        send({ type: 'CLOSE_SHEET' });
         toggleRest();
       } else if (key === 'later') {
-        setSheet(null);
+        send({ type: 'CLOSE_SHEET' });
         close();
-      } else if (key === 'discard') setSheet('confirmDiscard');
+      } else if (key === 'discard') send({ type: 'OPEN_CONFIRM_DISCARD' });
     },
-    [close, toggleRest],
+    [close, send, toggleRest],
   );
 
   const onExerciseMenu = useCallback(
     (key: string) => {
-      const id = target.exerciseId;
-      if (!id) return setSheet(null);
+      const current = flowRef.current;
+      if (current.phase !== 'exerciseMenu') {
+        send({ type: 'CLOSE_SHEET' });
+        return;
+      }
+      const id = current.exerciseId;
       if (key === 'up' || key === 'down') {
-        setSheet(null);
+        send({ type: 'CLOSE_SHEET' });
         actions.moveExercise(id, key === 'up' ? -1 : 1);
-      } else if (key === 'replace') openPicker('single');
-      else if (key === 'notes') setSheet('exerciseNotes');
+      } else if (key === 'replace') send({ type: 'OPEN_REPLACE_PICKER' });
+      else if (key === 'notes') send({ type: 'OPEN_EXERCISE_NOTES' });
       else if (key === 'remove') {
-        setSheet(null);
+        send({ type: 'CLOSE_SHEET' });
         actions.removeExercise(id);
       }
     },
-    [actions, openPicker, target.exerciseId],
+    [actions, flowRef, send],
   );
 
   const onSetMenu = useCallback(
     (key: string) => {
-      setSheet(null);
-      if (key === 'remove' && target.exerciseId && target.setId) actions.removeSet(target.exerciseId, target.setId);
+      const current = flowRef.current;
+      send({ type: 'CLOSE_SHEET' });
+      if (key === 'remove' && current.phase === 'setMenu') {
+        actions.removeSet(current.exerciseId, current.setId);
+      }
     },
-    [actions, target.exerciseId, target.setId],
+    [actions, flowRef, send],
   );
 
   const onSummaryDone = useCallback(() => {
-    setSheet(null);
+    send({ type: 'CLOSE_SHEET' });
     close();
-  }, [close]);
+  }, [close, send]);
 
   const onSaveRoutine = useCallback(() => {
-    setSheet(null);
+    send({ type: 'CLOSE_SHEET' });
     saveAsRoutine();
-  }, [saveAsRoutine]);
+  }, [saveAsRoutine, send]);
 
   return {
-    sheet,
-    setSheet,
+    state,
+    busy: isSessionFlowBusy(state),
     closeSheet,
-    target,
-    pickerMode,
-    untickedCount,
-    summary,
-    busy,
+    openWorkoutMenu,
+    openAddPicker,
     handlers,
-    openPicker,
     onPick,
     requestFinish,
     onUnticked,

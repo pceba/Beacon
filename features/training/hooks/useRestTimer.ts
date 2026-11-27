@@ -1,23 +1,23 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect } from 'react';
+import { light } from '../../../lib/haptics';
+import { useMachine } from '../../../lib/machine';
 import { getStored, setStored } from '../../../lib/storage';
+import {
+  ActiveRest,
+  clampRestSeconds,
+  REST_DEFAULT,
+  REST_DONE_MS,
+  restDurationOf,
+  restTimerMachine,
+} from '../restTimerMachine';
 
-// Descanso entre series: 90 s por defecto, de 15 en 15 entre 30 y 300, y se recuerda.
-// 0 guardado = sin descanso.
+export { REST_DEFAULT };
+export type Rest = ActiveRest;
 
 const KEY = 'lifepp_rest_seconds';
-export const REST_DEFAULT = 90;
-const MIN = 30;
-const MAX = 300;
-
-export type Rest = { endsAt: number; total: number };
-
-const clamp = (value: number) => Math.min(MAX, Math.max(MIN, Math.round(value / 15) * 15));
 
 export const useRestTimer = () => {
-  const [rest, setRest] = useState<Rest | null>(null);
-  const [seconds, setSeconds] = useState(REST_DEFAULT);
-  const restRef = useRef(rest);
-  const secondsRef = useRef(seconds);
+  const { state, stateRef, send } = useMachine(restTimerMachine);
 
   useEffect(() => {
     let active = true;
@@ -26,53 +26,62 @@ export const useRestTimer = () => {
         if (!active || raw == null) return;
         const value = Number(raw);
         if (!Number.isFinite(value)) return;
-        secondsRef.current = value <= 0 ? 0 : clamp(value);
-        setSeconds(secondsRef.current);
+        send({ type: 'HYDRATE', storedSeconds: value });
       })
       .catch((error) => console.error(error));
     return () => {
       active = false;
     };
-  }, []);
+  }, [send]);
 
-  const remember = useCallback((value: number) => {
-    secondsRef.current = value;
-    setSeconds(value);
+  // Transición exacta de running -> finished sin repintar la pantalla padre cada segundo.
+  const endsAt = state.phase === 'running' ? state.endsAt : null;
+  useEffect(() => {
+    if (endsAt == null) return;
+    const delay = Math.max(0, endsAt - Date.now());
+    const timer = setTimeout(() => send({ type: 'TICK', now: Date.now() }), delay);
+    return () => clearTimeout(timer);
+  }, [endsAt, send]);
+
+  // Al terminar, avisa con háptico y vuelve a `idle` tras mostrar el mensaje 2 s.
+  useEffect(() => {
+    if (state.phase !== 'finished') return;
+    light();
+    const timer = setTimeout(() => send({ type: 'EXPIRE_DONE' }), REST_DONE_MS);
+    return () => clearTimeout(timer);
+  }, [send, state.phase]);
+
+  const persist = useCallback((value: number) => {
     setStored(KEY, String(value)).catch((error) => console.error(error));
   }, []);
 
-  const update = useCallback((next: Rest | null) => {
-    restRef.current = next;
-    setRest(next);
-  }, []);
-
   const start = useCallback(() => {
-    const total = secondsRef.current;
-    if (total <= 0) return;
-    update({ endsAt: Date.now() + total * 1000, total });
-  }, [update]);
+    send({ type: 'START', now: Date.now() });
+  }, [send]);
 
   const adjust = useCallback(
     (delta: number) => {
-      const current = restRef.current;
-      if (!current) return;
-      const total = clamp(current.total + delta);
-      remember(total);
-      update({ endsAt: current.endsAt + (total - current.total) * 1000, total });
+      const current = stateRef.current;
+      if (current.phase !== 'running') return;
+      const nextTotal = clampRestSeconds(current.total + delta);
+      persist(nextTotal);
+      send({ type: 'ADJUST', deltaSeconds: delta, now: Date.now() });
     },
-    [remember, update],
+    [persist, send, stateRef],
   );
 
-  const stop = useCallback(() => update(null), [update]);
+  const stop = useCallback(() => {
+    send({ type: 'SKIP' });
+  }, [send]);
 
   const toggleEnabled = useCallback(() => {
-    if (secondsRef.current > 0) {
-      remember(0);
-      update(null);
-    } else {
-      remember(REST_DEFAULT);
-    }
-  }, [remember, update]);
+    const nextValue = stateRef.current.phase === 'disabled' ? REST_DEFAULT : 0;
+    persist(nextValue);
+    send({ type: 'TOGGLE_ENABLED' });
+  }, [persist, send, stateRef]);
+
+  const rest: ActiveRest | null = state.phase === 'running' || state.phase === 'finished' ? state : null;
+  const seconds = restDurationOf(state);
 
   return { rest, seconds, start, adjust, stop, toggleEnabled };
 };

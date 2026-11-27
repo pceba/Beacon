@@ -61,7 +61,12 @@ export const DateField = ({ value, onChange, label }: Props) => {
 
   return (
     <>
-      <Pressable accessibilityRole="button" accessibilityLabel={`${label}, ${dateLabel(value)}`} onPress={() => setOpen((current) => !current)} style={styles.pill}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${label}, ${dateLabel(value)}`}
+        onPress={() => setOpen((current) => !current)}
+        style={({ pressed }) => [styles.pill, pressed ? styles.pillPressed : null]}
+      >
         <Text maxFontSizeMultiplier={1.3} style={styles.text}>
           {dateLabel(value)}
         </Text>
@@ -73,12 +78,15 @@ export const DateField = ({ value, onChange, label }: Props) => {
 
 const styles = StyleSheet.create({
   pill: {
-    minHeight: 44,
+    minHeight: 40,
     paddingHorizontal: 14,
     borderRadius: Radius.pill,
-    backgroundColor: Colors.bg,
+    backgroundColor: Colors.fill,
+    borderWidth: 1,
+    borderColor: Colors.hairline,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  text: { ...Type.bodyStrong, ...tabular, color: Colors.ink },
+  pillPressed: { backgroundColor: Colors.track, transform: [{ scale: 0.96 }] },
+  text: { ...Type.bodyStrong, fontSize: 15, ...tabular, color: Colors.ink },
 });

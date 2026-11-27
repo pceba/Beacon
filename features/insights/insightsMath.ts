@@ -4,6 +4,7 @@ import { ChartPoint } from '../../components/charts/LineChart';
 import { TrainDay } from '../../components/charts/TrainingStrip';
 import { addDays, fromKey, keyOf } from '../../utils/dates';
 import { formatFlexible, formatNumber } from '../../utils/format';
+import type { PatternInsight } from './buildPatterns';
 
 export type Period = '7' | '30' | '90';
 export type Tone = 'up' | 'down' | 'flat';
@@ -43,6 +44,7 @@ export type Snapshot = {
   trainDays: TrainDay[];
   trainBars: ChartBar[];
   trainCount: number;
+  patterns: PatternInsight[];
 };
 
 export const DAY = ['D', 'L', 'M', 'X', 'J', 'V', 'S'];

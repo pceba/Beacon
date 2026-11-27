@@ -33,7 +33,21 @@ export const dayBrief = (input: BriefInput): string => {
   if (waterLeft > 0 && input.waterGoalMl > 0) {
     clauses.push(`te faltan ${formatWater(waterLeft)} de agua`);
   }
-  if (habitLeft > 0) clauses.push(habitLeft === 1 ? 'queda 1 hábito' : `quedan ${habitLeft} hábitos`);
+  if (habitLeft === 1) {
+    const only = input.pendingHabits[0]?.trim();
+    clauses.push(only ? `queda «${only}»` : 'queda 1 hábito');
+  } else if (habitLeft > 1) {
+    clauses.push(`quedan ${habitLeft} hábitos`);
+  }
+
+  // Si agua y hábitos ya están cubiertos, señalar los pilares pendientes para no contradecir la barra del día.
+  if (clauses.length === 0) {
+    const pillars: string[] = [];
+    if (input.sleepHours <= 0) pillars.push('falta apuntar el sueño');
+    if (!input.moved) pillars.push('aún no te has movido');
+    if (input.calories <= 0) pillars.push('sin comidas apuntadas');
+    clauses.push(...pillars.slice(0, 2));
+  }
 
   let sentence = '';
   if (clauses.length > 0) {

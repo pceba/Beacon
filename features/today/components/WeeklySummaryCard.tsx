@@ -1,9 +1,10 @@
 import React, { memo, useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
-import { X } from 'lucide-react-native';
+import { ArrowUpRight, Flame, Sparkles, X } from 'lucide-react-native';
 import { Card } from '../../../components/ui/Card';
 import { Colors } from '../../../constants/colors';
+import { Radius } from '../../../constants/spacing';
 import { Type, tabular } from '../../../constants/typography';
 import { useReduceMotion } from '../../../hooks/useReduceMotion';
 import { formatNumber } from '../../../utils/format';
@@ -30,12 +31,12 @@ export const WeeklySummaryCard = memo(({ todayKey, onOpen }: Props) => {
     <Animated.View entering={FadeIn.duration(reduce ? 120 : 220)} exiting={FadeOut.duration(reduce ? 120 : 160)}>
       <Card style={styles.card}>
         <View style={styles.head}>
-          <View style={styles.headCopy}>
-            <Text style={styles.overline}>Tu semana</Text>
-            <Text style={styles.range}>{range}</Text>
+          <View style={styles.badge}>
+            <Sparkles color={Colors.accent} size={12} strokeWidth={2.4} />
+            <Text style={styles.overline}>Tu semana · {range}</Text>
           </View>
           <Pressable accessibilityRole="button" accessibilityLabel="Cerrar resumen semanal" hitSlop={10} onPress={dismiss} style={styles.close}>
-            <X size={18} color={Colors.text2} strokeWidth={2.2} />
+            <X size={16} color={Colors.text3} strokeWidth={2.2} />
           </Pressable>
         </View>
 
@@ -43,7 +44,7 @@ export const WeeklySummaryCard = memo(({ todayKey, onOpen }: Props) => {
 
         <View style={styles.grid}>
           {stats.map((stat) => (
-            <View key={stat.label} style={styles.stat}>
+            <View key={stat.label} style={styles.statTile}>
               <View style={styles.statLabel}>
                 <View style={[styles.dot, { backgroundColor: stat.color }]} />
                 <Text style={styles.statName}>{stat.label}</Text>
@@ -52,22 +53,26 @@ export const WeeklySummaryCard = memo(({ todayKey, onOpen }: Props) => {
                 {stat.value}
               </Text>
               {stat.delta ? (
-                <Text style={[styles.delta, stat.tone === 'up' ? styles.up : stat.tone === 'down' ? styles.down : null]}>{stat.delta} vs. anterior</Text>
+                <Text style={[styles.delta, stat.tone === 'up' ? styles.up : stat.tone === 'down' ? styles.down : null]}>{stat.delta} vs. ant.</Text>
               ) : stat.delta === '' ? (
-                <Text style={styles.delta}>igual que la anterior</Text>
+                <Text style={styles.delta}>igual que la ant.</Text>
               ) : null}
             </View>
           ))}
         </View>
 
         {summary.bestStreak ? (
-          <Text style={styles.streak}>
-            Mejor racha: <Text style={styles.streakStrong}>{summary.bestStreak.name}</Text>, {formatNumber(summary.bestStreak.days)} días seguidos
-          </Text>
+          <View style={styles.streakBox}>
+            <Flame color={Colors.workout} size={14} strokeWidth={2.4} />
+            <Text style={styles.streak}>
+              Mejor racha: <Text style={styles.streakStrong}>{summary.bestStreak.name}</Text> · {formatNumber(summary.bestStreak.days)} días
+            </Text>
+          </View>
         ) : null}
 
         <Pressable accessibilityRole="button" onPress={onOpen} hitSlop={6} style={styles.link}>
-          <Text style={styles.linkText}>Ver en Datos</Text>
+          <Text style={styles.linkText}>Ver detalle en Datos</Text>
+          <ArrowUpRight color={Colors.accent} size={15} strokeWidth={2.4} />
         </Pressable>
       </Card>
     </Animated.View>
@@ -75,32 +80,56 @@ export const WeeklySummaryCard = memo(({ todayKey, onOpen }: Props) => {
 });
 
 const styles = StyleSheet.create({
-  card: { gap: 12 },
-  head: { flexDirection: 'row', alignItems: 'flex-start' },
-  headCopy: { flex: 1, gap: 2 },
-  overline: { ...Type.label, color: Colors.accent },
-  range: { ...Type.caption, color: Colors.text2 },
+  card: { gap: 14 },
+  head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  badge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: Radius.pill,
+    backgroundColor: Colors.accentSoft,
+  },
+  overline: { ...Type.label, fontSize: 10.5, color: Colors.accent },
   close: {
-    width: 32,
-    height: 32,
-    marginTop: -6,
-    marginRight: -6,
+    width: 30,
+    height: 30,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 16,
+    borderRadius: 15,
+    backgroundColor: Colors.fill,
   },
-  headline: { ...Type.section, color: Colors.ink },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 14 },
-  stat: { width: '50%', gap: 2, paddingRight: 8 },
+  headline: { ...Type.headline, fontSize: 20, lineHeight: 26, color: Colors.ink },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  statTile: {
+    flexBasis: '48%',
+    flexGrow: 1,
+    backgroundColor: Colors.fill,
+    borderRadius: Radius.md,
+    padding: 12,
+    gap: 3,
+    borderWidth: 1,
+    borderColor: Colors.hairline,
+  },
   statLabel: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  dot: { width: 7, height: 7, borderRadius: 4 },
-  statName: { ...Type.caption, color: Colors.text2 },
-  statValue: { ...Type.headline, ...tabular, color: Colors.ink },
-  delta: { ...Type.caption, ...tabular, color: Colors.text2 },
-  up: { color: Colors.success },
-  down: { color: Colors.danger },
-  streak: { ...Type.caption, color: Colors.text2 },
+  dot: { width: 6, height: 6, borderRadius: 3 },
+  statName: { ...Type.caption, fontSize: 12, color: Colors.text2 },
+  statValue: { ...Type.headline, fontSize: 22, lineHeight: 26, ...tabular, color: Colors.ink },
+  delta: { ...Type.caption, fontSize: 11.5, ...tabular, color: Colors.text3 },
+  up: { color: Colors.success, fontFamily: 'Outfit_600SemiBold' },
+  down: { color: Colors.danger, fontFamily: 'Outfit_600SemiBold' },
+  streakBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    backgroundColor: Colors.workoutSoft,
+    borderRadius: Radius.md,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+  streak: { ...Type.caption, color: Colors.text2, flex: 1 },
   streakStrong: { color: Colors.ink, fontFamily: Type.bodyStrong.fontFamily },
-  link: { alignSelf: 'flex-start', paddingVertical: 4 },
-  linkText: { ...Type.bodyStrong, color: Colors.accent },
+  link: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 2 },
+  linkText: { ...Type.bodyStrong, fontSize: 14, color: Colors.accent },
 });

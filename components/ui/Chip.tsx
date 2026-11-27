@@ -13,7 +13,7 @@ type Props = {
   onPress?: () => void;
 };
 
-export const Chip = ({ label, selected, color = Colors.ink, soft = Colors.fill, onPress }: Props) => (
+export const Chip = ({ label, selected, color = Colors.ink, soft = Colors.surface, onPress }: Props) => (
   <Pressable
     accessibilityRole="button"
     accessibilityLabel={label}
@@ -24,7 +24,11 @@ export const Chip = ({ label, selected, color = Colors.ink, soft = Colors.fill, 
       selection();
       onPress?.();
     }}
-    style={[styles.chip, selected ? { backgroundColor: Colors.ink } : { backgroundColor: soft }]}
+    style={({ pressed }) => [
+      styles.chip,
+      selected ? styles.chipOn : { backgroundColor: soft },
+      pressed ? styles.pressed : null,
+    ]}
   >
     <Text style={[styles.label, { color: selected ? Colors.surface : color }]}>{label}</Text>
   </Pressable>
@@ -37,6 +41,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     alignItems: 'center',
     justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: Colors.hairline,
   },
-  label: { ...Type.caption },
+  chipOn: { backgroundColor: Colors.heroBg, borderColor: Colors.heroBg },
+  pressed: { opacity: 0.74, transform: [{ scale: 0.96 }] },
+  label: { ...Type.caption, fontFamily: 'Outfit_600SemiBold' },
 });

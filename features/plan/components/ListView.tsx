@@ -23,11 +23,12 @@ type Props = {
   onSelect: (dayKey: string) => void;
   onShiftWeek: (direction: -1 | 1) => void;
   onEvent: (id: string) => void;
+  onEditTask?: (task: Task) => void;
   onRefresh: () => Promise<unknown>;
 };
 
 // Lista: el Plan v1.2 tal cual (tira semanal, agenda y tareas del día).
-export const ListView = ({ selected, today, buckets, openTasks, actions, onSelect, onShiftWeek, onEvent, onRefresh }: Props) => {
+export const ListView = ({ selected, today, buckets, openTasks, actions, onSelect, onShiftWeek, onEvent, onEditTask, onRefresh }: Props) => {
   const [refreshing, setRefreshing] = useState(false);
   const bucket = buckets.get(selected);
   const tasks = useMemo(() => tasksForDay(bucket?.tasks, openTasks, selected, today), [bucket, openTasks, selected, today]);
@@ -48,12 +49,12 @@ export const ListView = ({ selected, today, buckets, openTasks, actions, onSelec
       keyboardShouldPersistTaps="handled"
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} tintColor={Colors.ink} />}
     >
-      <WeekStrip selected={selected} buckets={buckets} onSelect={onSelect} onShift={onShiftWeek} />
+      <WeekStrip selected={selected} today={today} buckets={buckets} onSelect={onSelect} onShift={onShiftWeek} />
       <Text style={styles.section}>
         {weekdayName(date)} {formatNumber(date.getDate())}
       </Text>
       <AgendaCard events={bucket?.events ?? EMPTY} onEvent={onEvent} />
-      <TasksCard day={selected} today={today} tasks={tasks} actions={actions} />
+      <TasksCard day={selected} today={today} tasks={tasks} actions={actions} onEdit={onEditTask} />
     </ScrollView>
   );
 };

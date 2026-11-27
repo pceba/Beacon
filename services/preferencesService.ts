@@ -1,21 +1,11 @@
 import { invalidateTables } from '../lib/query';
 import { getStored, setStored } from '../lib/storage';
+import { defaultPreferences, Preferences, stepProteinGoal } from './preferencesModel';
+
+export { defaultPreferences, stepProteinGoal };
+export type { Preferences };
 
 const KEY = 'lifepp_preferences';
-
-export type Preferences = {
-  displayName: string;
-  waterMl: number;
-  calories: number;
-  sleepHours: number;
-};
-
-export const defaultPreferences: Preferences = {
-  displayName: '',
-  waterMl: 2000,
-  calories: 2000,
-  sleepHours: 7,
-};
 
 export const getPreferences = async (): Promise<Preferences> => {
   const raw = await getStored(KEY);

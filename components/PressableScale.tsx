@@ -1,7 +1,8 @@
 import React, { ReactNode } from 'react';
-import { Pressable, StyleProp, StyleSheet, ViewStyle } from 'react-native';
+import { Platform, Pressable, StyleProp, StyleSheet, ViewStyle } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { Colors } from '../constants/colors';
+import { Motion } from '../constants/motion';
 import { useReduceMotion } from '../hooks/useReduceMotion';
 
 type Props = {
@@ -15,6 +16,16 @@ type Props = {
   hitSlop?: number;
 };
 
+const webFocusStyle: ViewStyle | null =
+  Platform.OS === 'web'
+    ? ({
+        outlineWidth: 2,
+        outlineStyle: 'solid',
+        outlineOffset: 3,
+        outlineColor: Colors.accent,
+      } as ViewStyle)
+    : null;
+
 export const PressableScale = ({ children, onPress, onLongPress, disabled, style, layoutStyle, accessibilityLabel, hitSlop }: Props) => {
   const reduce = useReduceMotion();
   const scale = useSharedValue(1);
@@ -23,7 +34,6 @@ export const PressableScale = ({ children, onPress, onLongPress, disabled, style
     opacity: opacity.value,
     transform: [{ scale: scale.value }],
   }));
-  const press = { damping: 18, stiffness: 300 };
 
   return (
     <Pressable
@@ -40,18 +50,20 @@ export const PressableScale = ({ children, onPress, onLongPress, disabled, style
           opacity.value = withTiming(0.72, { duration: 120 });
           return;
         }
-        scale.value = withSpring(0.97, press);
+        scale.value = withSpring(Motion.pressScale, Motion.springSnappy);
+        opacity.value = withTiming(0.92, { duration: 90 });
       }}
       onPressOut={() => {
         if (reduce) {
           opacity.value = withTiming(1, { duration: 120 });
           return;
         }
-        scale.value = withSpring(1, press);
+        scale.value = withSpring(1, Motion.spring);
+        opacity.value = withTiming(1, { duration: 140 });
       }}
       style={(state) => {
-        const focused = 'focused' in state && Boolean((state as { focused?: boolean }).focused);
-        return [layoutStyle, focused ? styles.focus : null];
+        const focused = webFocusStyle != null && 'focused' in state && Boolean((state as { focused?: boolean }).focused);
+        return [layoutStyle, focused ? webFocusStyle : null];
       }}
     >
       <Animated.View style={[style, layoutStyle ? styles.stretch : null, animated]}>{children}</Animated.View>
@@ -61,10 +73,4 @@ export const PressableScale = ({ children, onPress, onLongPress, disabled, style
 
 const styles = StyleSheet.create({
   stretch: { width: '100%' },
-  focus: {
-    outlineWidth: 2,
-    outlineStyle: 'solid',
-    outlineOffset: 3,
-    outlineColor: Colors.accent,
-  },
 });

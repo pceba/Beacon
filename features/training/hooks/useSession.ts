@@ -30,15 +30,24 @@ const UNDONE = 'No se ha guardado. Lo hemos deshecho.';
 
 type Timer = ReturnType<typeof setTimeout>;
 
+export type SessionLifecycle = 'loading' | 'ready' | 'error' | 'discarded';
+
 export const useSession = (workoutId: string) => {
   const [state, setState] = useState<SessionState>(EMPTY_SESSION);
-  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [status, setStatus] = useState<SessionLifecycle>('loading');
+  const statusRef = useRef<SessionLifecycle>('loading');
+  const loadGen = useRef(0);
   const stateRef = useRef(state);
   const userRef = useRef<string | null>(null);
   const persisted = useRef(new Map<string, SetValues>());
   const nameTimer = useRef<Timer | null>(null);
   const savedMeta = useRef({ name: '', notes: null as string | null });
   const queue = useMemo(() => createWriteQueue((error) => console.error(error)), []);
+
+  const setLifecycle = useCallback((next: SessionLifecycle) => {
+    statusRef.current = next;
+    setStatus(next);
+  }, []);
 
   const apply = useCallback((action: SessionAction) => {
     stateRef.current = sessionReducer(stateRef.current, action);
@@ -47,6 +56,7 @@ export const useSession = (workoutId: string) => {
 
   const write = useCallback(
     (task: (userId: string) => Promise<void>, rollback: () => void) => {
+      if (statusRef.current === 'discarded') return;
       void queue.run(
         async () => task(userRef.current ?? (await getCurrentUserId())),
         () => {
@@ -62,21 +72,26 @@ export const useSession = (workoutId: string) => {
   const { cancelSet, cancelAll, flushSets } = sets;
 
   const load = useCallback(async () => {
-    setStatus('loading');
+    const gen = ++loadGen.current;
+    const isStale = () => loadGen.current !== gen || statusRef.current === 'discarded';
+    setLifecycle('loading');
     try {
       const userId = await getCurrentUserId();
+      if (isStale()) return;
       userRef.current = userId;
       const { workout, exercises } = await getWorkoutSession(userId, workoutId);
+      if (isStale()) return;
       const next = draftFromRows(workout, exercises);
       persisted.current = new Map(next.exercises.flatMap((exercise) => exercise.sets.map((set): [string, SetValues] => [set.id, setValues(set)])));
       savedMeta.current = { name: workout.name, notes: workout.notes };
       apply({ type: 'load', state: next });
-      setStatus('ready');
+      setLifecycle('ready');
     } catch (error) {
+      if (isStale()) return;
       console.error(error);
-      setStatus('error');
+      setLifecycle('error');
     }
-  }, [apply, workoutId]);
+  }, [apply, setLifecycle, workoutId]);
 
   // Las filas con order_index se toman al encolar: todo lo que hay en pantalla ya está guardado o en la cola.
   const orderRows = () => {
@@ -231,16 +246,21 @@ export const useSession = (workoutId: string) => {
     nameTimer.current = null;
     await queue.idle();
     await deleteWorkout(userRef.current ?? (await getCurrentUserId()), workoutId);
+    setLifecycle('discarded');
     refreshTraining();
-  }, [cancelAll, queue, workoutId]);
+  }, [cancelAll, queue, setLifecycle, workoutId]);
 
   useEffect(() => {
     void load();
+    return () => {
+      loadGen.current += 1;
+    };
   }, [load]);
 
-  // Al salir: se guarda lo pendiente y, al acabar, Hoy y Datos vuelven a leer.
+  // Al salir: se guarda lo pendiente salvo si la sesión se acaba de descartar.
   useEffect(
     () => () => {
+      if (statusRef.current === 'discarded') return;
       void flushAll().then(refreshTraining);
     },
     [flushAll],

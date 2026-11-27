@@ -25,10 +25,10 @@ export type MainTabParamList = {
 
 export type RootStackParamList = {
   MainTabs: NavigatorScreenParams<MainTabParamList> | undefined;
-  AddHabitModal: undefined;
-  AddReflectionModal: undefined;
-  AddNoteModal: undefined;
-  AddTaskModal: { date?: string } | undefined;
+  AddHabitModal: { habitId?: string } | undefined;
+  AddReflectionModal: { entryId?: string } | undefined;
+  AddNoteModal: { noteId?: string } | undefined;
+  AddTaskModal: { taskId?: string; date?: string } | undefined;
   SettingsScreen: undefined;
   ExerciseProgressScreen: { exerciseKey: string };
 } & LogStackParamList;

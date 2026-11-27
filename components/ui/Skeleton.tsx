@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { StyleSheet, View, ViewStyle } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import { Colors } from '../../constants/colors';
+import { Radius, Spacing } from '../../constants/spacing';
 import { useReduceMotion } from '../../hooks/useReduceMotion';
 
 type BlockProps = { width: number | `${number}%`; height: number; style?: ViewStyle };
@@ -19,6 +20,14 @@ export const SkeletonBlock = ({ width, height, style }: BlockProps) => {
 
   return <Animated.View style={[styles.block, { width, height }, animated, style]} />;
 };
+
+export const FormSkeleton = () => (
+  <View style={styles.form}>
+    <SkeletonBlock width="100%" height={106} style={{ borderRadius: Radius.lg }} />
+    <SkeletonBlock width="100%" height={54} style={{ borderRadius: Radius.md }} />
+    <SkeletonBlock width="100%" height={132} style={{ borderRadius: Radius.lg }} />
+  </View>
+);
 
 export const DelayedSkeleton = ({ loading, children, fallback }: { loading: boolean; children: React.ReactNode; fallback: React.ReactNode }) => {
   const [show, setShow] = useState(false);
@@ -39,5 +48,6 @@ export const DelayedSkeleton = ({ loading, children, fallback }: { loading: bool
 
 const styles = StyleSheet.create({
   block: { backgroundColor: Colors.track, borderRadius: 10 },
+  form: { gap: Spacing.md },
   hold: { minHeight: 24 },
 });

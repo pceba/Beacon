@@ -26,11 +26,12 @@ type Props = {
   onShiftDay: (direction: -1 | 1) => void;
   onSlot: (dayKey: string, minutes: number) => void;
   onEvent: (id: string) => void;
+  onEditTask?: (task: Task) => void;
   onRefresh: () => Promise<unknown>;
 };
 
 // Día: franja de todo el día, horas con eventos ±1 h y la tarjeta de tareas de siempre.
-export const DayView = ({ selected, buckets, openTasks, actions, onShiftDay, onSlot, onEvent, onRefresh }: Props) => {
+export const DayView = ({ selected, buckets, openTasks, actions, onShiftDay, onSlot, onEvent, onEditTask, onRefresh }: Props) => {
   const [refreshing, setRefreshing] = useState(false);
   const now = useNow();
   const swipe = useSwipe(onShiftDay);
@@ -99,7 +100,7 @@ export const DayView = ({ selected, buckets, openTasks, actions, onShiftDay, onS
         </Card>
       </View>
 
-      <TasksCard day={selected} today={now.day} tasks={tasks} actions={actions} />
+      <TasksCard day={selected} today={now.day} tasks={tasks} actions={actions} onEdit={onEditTask} />
     </ScrollView>
   );
 };

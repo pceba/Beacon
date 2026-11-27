@@ -9,6 +9,11 @@ export const Motion = {
   pressScale: 0.97,
   easeOut: Easing.out(Easing.cubic),
   reduced: 120,
+  // Muelles compartidos: respuesta física coherente en toda la app.
+  spring: { damping: 18, stiffness: 300, mass: 0.9 },
+  springSnappy: { damping: 16, stiffness: 360, mass: 0.8 },
+  springPop: { damping: 12, stiffness: 280, mass: 0.75 },
+  springBar: { damping: 22, stiffness: 200, mass: 0.9 },
   // Fundido para «reducir movimiento». Reanimated salta las animaciones con esa opción
   // del sistema, así que este se marca como Never para que el fundido sí se vea.
   reducedFade: { duration: 120, reduceMotion: ReduceMotion.Never },

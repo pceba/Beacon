@@ -16,18 +16,32 @@ type Props = {
 
 export const EmptyState = ({ icon: Icon, color = Colors.accent, soft = Colors.accentSoft, title, body, action }: Props) => (
   <View style={styles.wrap}>
-    <View style={[styles.circle, { backgroundColor: soft }]}>
+    <View style={[styles.medallion, { backgroundColor: soft }]}>
       <Icon color={color} size={22} />
     </View>
     <Text style={styles.title}>{title}</Text>
     <Text style={styles.body}>{body}</Text>
-    {action ? <Button title={action.label} size="md" onPress={action.onPress} /> : null}
+    {action ? (
+      <View style={styles.cta}>
+        <Button title={action.label} size="md" onPress={action.onPress} />
+      </View>
+    ) : null}
   </View>
 );
 
 const styles = StyleSheet.create({
   wrap: { alignItems: 'center', gap: Spacing.sm, paddingVertical: Spacing.xl, paddingHorizontal: Spacing.lg },
-  circle: { width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center', marginBottom: 4 },
+  medallion: {
+    width: 54,
+    height: 54,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: Colors.hairline,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 4,
+  },
   title: { ...Type.section, color: Colors.ink, textAlign: 'center' },
-  body: { ...Type.caption, color: Colors.text3, textAlign: 'center' },
+  body: { ...Type.caption, color: Colors.text3, textAlign: 'center', maxWidth: 260 },
+  cta: { marginTop: Spacing.xs },
 });

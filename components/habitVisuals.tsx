@@ -1,8 +1,9 @@
 import { BookOpen, Dumbbell, Droplets, Heart, Leaf, Moon, PenLine, Sun, type LucideIcon } from 'lucide-react-native';
+import { HABIT_COLORS, HabitIconId } from '../constants/habits';
 
-export const HABIT_COLORS = ['#1C4ED8', '#0F7A45', '#C2410C', '#3A4D8F', '#C23127', '#3E4652'] as const;
+export { HABIT_COLORS };
 
-export const HABIT_ICON_OPTIONS: Array<{ id: string; Icon: LucideIcon }> = [
+export const HABIT_ICON_OPTIONS: Array<{ id: HabitIconId; Icon: LucideIcon }> = [
   { id: 'sun', Icon: Sun },
   { id: 'droplets', Icon: Droplets },
   { id: 'book', Icon: BookOpen },

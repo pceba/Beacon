@@ -35,7 +35,12 @@ export const ExerciseCard = memo(({ exercise, previous, best, handlers }: Props)
         <Text style={styles.title} numberOfLines={2}>
           {exercise.name}
         </Text>
-        <Pressable accessibilityRole="button" accessibilityLabel={`Opciones de ${exercise.name}`} onPress={onMenu} style={styles.more}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Opciones de ${exercise.name}`}
+          onPress={onMenu}
+          style={({ pressed }) => [styles.more, pressed ? styles.morePressed : null]}
+        >
           <MoreHorizontal color={Colors.text3} size={20} />
         </Pressable>
       </View>
@@ -61,8 +66,13 @@ export const ExerciseCard = memo(({ exercise, previous, best, handlers }: Props)
           handlers={handlers}
         />
       ))}
-      <Pressable accessibilityRole="button" accessibilityLabel="Añadir serie" onPress={onAddSet} style={styles.addSet}>
-        <Plus color={Colors.text2} size={16} />
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Añadir serie"
+        onPress={onAddSet}
+        style={({ pressed }) => [styles.addSet, pressed ? styles.addSetPressed : null]}
+      >
+        <Plus color={Colors.ink} size={15} strokeWidth={2.4} />
         <Text style={styles.addSetText}>Añadir serie</Text>
       </Pressable>
     </Card>
@@ -70,10 +80,11 @@ export const ExerciseCard = memo(({ exercise, previous, best, handlers }: Props)
 });
 
 const styles = StyleSheet.create({
-  card: { gap: 2 },
+  card: { gap: 3 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, marginTop: -6 },
-  title: { ...Type.bodyStrong, color: Colors.ink, flex: 1 },
-  more: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginRight: -10 },
+  title: { ...Type.section, color: Colors.ink, flex: 1 },
+  more: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', marginRight: -8 },
+  morePressed: { backgroundColor: Colors.fill },
   notes: { ...Type.caption, color: Colors.text2 },
   last: { ...Type.caption, color: Colors.text3, marginBottom: 4 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 28, marginTop: 6 },
@@ -83,6 +94,18 @@ const styles = StyleSheet.create({
   kg: { width: SET_COLUMNS.kg, textAlign: 'center' },
   reps: { width: SET_COLUMNS.reps, textAlign: 'center' },
   check: { width: SET_COLUMNS.check, alignItems: 'center' },
-  addSet: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: 4 },
-  addSetText: { ...Type.bodyStrong, color: Colors.text2 },
+  addSet: {
+    minHeight: 42,
+    borderRadius: 12,
+    backgroundColor: Colors.fill,
+    borderWidth: 1,
+    borderColor: Colors.hairline,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    marginTop: 8,
+  },
+  addSetPressed: { opacity: 0.74, transform: [{ scale: 0.98 }] },
+  addSetText: { ...Type.bodyStrong, fontSize: 14, color: Colors.ink },
 });

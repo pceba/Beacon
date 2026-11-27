@@ -1,12 +1,14 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { runOnJS, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Colors } from '../../constants/colors';
-import { Radius, Spacing } from '../../constants/spacing';
+import { heroShadow, Radius, Spacing } from '../../constants/spacing';
 import { Type } from '../../constants/typography';
-import { registerRouteToast, registerToast, ToastPayload } from '../../lib/toast';
+import { useMachine } from '../../lib/machine';
+import { registerRouteToast, registerToast } from '../../lib/toast';
+import { TOAST_ACTION_DURATION_MS, TOAST_DURATION_MS, toastMachine } from './toastMachine';
 
 const TABS = new Set(['Today', 'Journal', 'Stats', 'PlanHomeScreen']);
 const FORMS = new Set([
@@ -24,7 +26,7 @@ const FORMS = new Set([
 ]);
 
 const offsetFor = (route: string, inset: number) => {
-  const tab = inset + 58 + 12;
+  const tab = Math.max(inset, 12) + 66 + 14;
   const dock = Math.max(inset, 12) + 56 + 8 + 12;
   if (TABS.has(route)) return tab;
   if (route === 'EventDetailScreen') return tab + dock;
@@ -32,74 +34,100 @@ const offsetFor = (route: string, inset: number) => {
   return inset + 16;
 };
 
+const dotColor = (kind?: 'success' | 'error' | 'info') =>
+  kind === 'error' ? '#FCA5A5' : kind === 'success' ? '#6EE7B7' : '#93B4FF';
+
 export const ToastProvider = ({ children }: { children: React.ReactNode }) => {
   const insets = useSafeAreaInsets();
-  const [item, setItem] = useState<(ToastPayload & { id: number }) | null>(null);
-  const [route, setRoute] = useState('Today');
-  const routeRef = useRef<string | null>(null);
+  const { state, send } = useMachine(toastMachine, 'Today');
   const translateY = useSharedValue(0);
 
   useEffect(() => {
-    registerToast((next) => {
+    registerToast((payload) => {
       translateY.value = 0;
-      setItem({ ...next, id: Date.now() });
+      send({ type: 'SHOW', payload });
     });
-    registerRouteToast((name) => {
-      if (routeRef.current && routeRef.current !== name) {
-        setItem((current) => (current?.action ? current : null));
-      }
-      routeRef.current = name;
-      setRoute(name);
+    registerRouteToast((route) => {
+      send({ type: 'ROUTE_CHANGED', route });
     });
     return () => {
       registerToast(null);
       registerRouteToast(null);
     };
-  }, [translateY]);
+  }, [send, translateY]);
+
+  const activeItem = state.phase === 'hidden' ? null : state.item;
+  const activeId = activeItem?.id ?? null;
+  const hasAction = Boolean(activeItem?.action);
 
   useEffect(() => {
-    if (!item) return;
-    const timer = setTimeout(() => setItem(null), item.action ? 6000 : 4000);
+    if (state.phase !== 'visible' || activeId == null) return;
+    const timer = setTimeout(
+      () => send({ type: 'TIMEOUT', id: activeId }),
+      hasAction ? TOAST_ACTION_DURATION_MS : TOAST_DURATION_MS,
+    );
     return () => clearTimeout(timer);
-  }, [item]);
+  }, [activeId, hasAction, send, state.phase]);
 
-  const dismiss = () => setItem(null);
-  const pan = Gesture.Pan()
-    .onUpdate((event) => {
-      if (event.translationY > 0) translateY.value = event.translationY;
-    })
-    .onEnd((event) => {
-      if (event.translationY > 28) {
-        translateY.value = withTiming(80, { duration: 120 });
-        runOnJS(dismiss)();
-        return;
-      }
-      translateY.value = withTiming(0, { duration: 120 });
-    });
+  const startDismiss = useCallback(
+    (id: number) => {
+      send({ type: 'SWIPE_DISMISS', id });
+    },
+    [send],
+  );
+
+  const finishDismiss = useCallback(
+    (id: number) => {
+      send({ type: 'DISMISS_DONE', id });
+    },
+    [send],
+  );
+
+  const pan = useMemo(
+    () =>
+      Gesture.Pan()
+        .onUpdate((event) => {
+          if (event.translationY > 0) translateY.value = event.translationY;
+        })
+        .onEnd((event) => {
+          if (event.translationY > 28 && activeId != null) {
+            const id = activeId;
+            runOnJS(startDismiss)(id);
+            translateY.value = withTiming(80, { duration: 120 }, (done) => {
+              if (done) runOnJS(finishDismiss)(id);
+            });
+            return;
+          }
+          translateY.value = withTiming(0, { duration: 120 });
+        }),
+    [activeId, finishDismiss, startDismiss, translateY],
+  );
   const motion = useAnimatedStyle(() => ({ transform: [{ translateY: translateY.value }] }));
 
   return (
     <View pointerEvents="box-none" style={styles.host}>
       {children}
-      {item ? (
+      {activeItem ? (
         <GestureDetector gesture={pan}>
-          <Animated.View accessibilityLiveRegion="polite" style={[styles.toast, motion, { bottom: offsetFor(route, insets.bottom) }]}>
+          <Animated.View accessibilityLiveRegion="polite" style={[styles.toast, motion, { bottom: offsetFor(state.route, insets.bottom) }]}>
+            <View style={[styles.dot, { backgroundColor: dotColor(activeItem.kind) }]} />
             <Text numberOfLines={2} style={styles.message}>
-              {item.message}
+              {activeItem.message}
             </Text>
-            {item.action ? (
+            {activeItem.action ? (
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={item.action.label}
+                accessibilityLabel={activeItem.action.label}
                 hitSlop={8}
+                disabled={state.phase !== 'visible'}
                 onPress={() => {
-                  const action = item.action;
-                  setItem(null);
+                  const action = activeItem.action;
+                  send({ type: 'ACTION_PRESSED', id: activeItem.id });
                   action?.onPress();
                 }}
-                style={styles.action}
+                style={({ pressed }) => [styles.action, pressed ? styles.actionPressed : null]}
               >
-                <Text style={styles.actionText}>{item.action.label}</Text>
+                <Text style={styles.actionText}>{activeItem.action.label}</Text>
               </Pressable>
             ) : null}
           </Animated.View>
@@ -115,15 +143,30 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: Spacing.lg,
     right: Spacing.lg,
-    height: 52,
-    borderRadius: Radius.md,
-    backgroundColor: Colors.ink,
-    paddingHorizontal: Spacing.s16,
+    minHeight: 54,
+    borderRadius: 17,
+    backgroundColor: Colors.heroBg,
+    borderWidth: 1,
+    borderColor: Colors.heroBorder,
+    paddingLeft: Spacing.s16,
+    paddingRight: 10,
+    paddingVertical: 8,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.md,
+    gap: 10,
+    ...heroShadow,
   },
-  message: { ...Type.body, color: Colors.surface, flex: 1 },
-  action: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 4 },
-  actionText: { ...Type.bodyStrong, color: Colors.surface },
+  dot: { width: 7, height: 7, borderRadius: 3.5, flexShrink: 0 },
+  message: { ...Type.body, fontSize: 14.5, lineHeight: 20, color: Colors.heroText, flex: 1 },
+  action: {
+    minHeight: 36,
+    paddingHorizontal: 12,
+    borderRadius: Radius.pill,
+    backgroundColor: Colors.heroSurface,
+    borderWidth: 1,
+    borderColor: Colors.heroBorder,
+    justifyContent: 'center',
+  },
+  actionPressed: { opacity: 0.72 },
+  actionText: { ...Type.caption, fontSize: 13, fontFamily: 'Outfit_600SemiBold', color: Colors.heroText },
 });

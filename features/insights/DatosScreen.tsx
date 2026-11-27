@@ -3,18 +3,23 @@ import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { BeaconMark } from '../../components/ui/BeaconMark';
+import { BeaconRing } from '../../components/ui/BeaconRing';
+import { HeroCard } from '../../components/ui/HeroCard';
 import { InlineError } from '../../components/ui/InlineError';
 import { Segmented } from '../../components/ui/Segmented';
 import { Colors } from '../../constants/colors';
-import { Spacing, tabClearance } from '../../constants/spacing';
-import { Type } from '../../constants/typography';
+import { Radius, Spacing, tabClearance } from '../../constants/spacing';
+import { Type, tabular } from '../../constants/typography';
 import { RootStackParamList } from '../../types/navigation';
+import { formatNumber } from '../../utils/format';
 import { KpiBoard } from './components/KpiBoard';
+import { PatternsSection } from './components/PatternsSection';
 import { HabitsSection, TrainingSection, WeightSection } from './components/PeriodSections';
 import { SleepSection } from './components/SleepSection';
 import { StrengthSection } from './components/StrengthSection';
 import { useInsightsData } from './hooks/useInsightsData';
-import { Kpi, Period } from './insightsMath';
+import { Kpi, Period, periodPhrase } from './insightsMath';
 
 const PERIODS: Array<{ value: Period; label: string }> = [
   { value: '7', label: 'Semana' },
@@ -40,6 +45,9 @@ export const DatosScreen = () => {
   }, [refetchAll]);
 
   const logSleep = useCallback(() => navigation.navigate('LogSleepScreen', { fromToday: false }), [navigation]);
+  const logWeight = useCallback(() => navigation.navigate('LogBodyScreen'), [navigation]);
+  const addHabit = useCallback(() => navigation.navigate('AddHabitModal'), [navigation]);
+  const startWorkout = useCallback(() => navigation.navigate('LogWorkoutScreen', { fromToday: false }), [navigation]);
   const openExercise = useCallback((exerciseKey: string) => navigation.navigate('ExerciseProgressScreen', { exerciseKey }), [navigation]);
 
   const contentStyle = useMemo(
@@ -47,23 +55,59 @@ export const DatosScreen = () => {
     [insets.bottom, insets.top],
   );
 
+  const hasHabits = (data?.habits.length ?? 0) > 0;
+  const heroSubtitle = data
+    ? [
+        hasHabits ? `${formatNumber(data.habitRate)} % hábitos` : null,
+        data.trainCount > 0 ? `${formatNumber(data.trainCount)} ${data.trainCount === 1 ? 'entreno' : 'entrenos'}` : null,
+      ]
+        .filter(Boolean)
+        .join(' · ') || `Resumen ${periodPhrase(shownPeriod)}`
+    : 'Calculando tendencias…';
+
   return (
     <ScrollView
       style={styles.screen}
       contentContainerStyle={contentStyle}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void onRefresh()} tintColor={Colors.ink} />}
     >
-      <View style={styles.header}>
-        <Text style={styles.overline}>{data?.range ?? ''}</Text>
-        <Text style={styles.title}>Datos</Text>
-      </View>
-      <Segmented value={period} options={PERIODS} onChange={setPeriod} />
+      <HeroCard accent="#4C73FF" accentOpacity={0.26} style={styles.hero}>
+        <View style={styles.heroTop}>
+          <View style={styles.heroCopy}>
+            <Text style={styles.overline}>{data?.range || 'Tendencias'}</Text>
+            <Text style={styles.title}>Datos</Text>
+            <View style={styles.pill}>
+              <View style={styles.pillDot} />
+              <Text numberOfLines={1} style={styles.pillText}>
+                {heroSubtitle}
+              </Text>
+            </View>
+          </View>
+          {hasHabits && data ? (
+            <BeaconRing
+              done={data.habitRate}
+              total={100}
+              segments={7}
+              size={66}
+              centerLabel={`${formatNumber(data.habitRate)}%`}
+              accentFrom="#FFFFFF"
+              accentTo="#A5B4FC"
+            />
+          ) : (
+            <View style={styles.emblem}>
+              <BeaconMark size={28} color="#FFFFFF" dimOpacity={0.24} />
+            </View>
+          )}
+        </View>
+        <Segmented value={period} options={PERIODS} onChange={setPeriod} tone="dark" />
+      </HeroCard>
       {failed ? <InlineError title="No se han podido cargar los datos" body="Tira hacia abajo o inténtalo otra vez." onRetry={() => void onRefresh()} /> : null}
-      <KpiBoard kpis={data?.kpis ?? NO_KPIS} />
+      <KpiBoard kpis={data?.kpis ?? NO_KPIS} loading={!data && !failed} />
+      {data?.patterns.length ? <PatternsSection patterns={data.patterns} /> : null}
       <SleepSection data={data} period={shownPeriod} onLog={logSleep} />
-      <HabitsSection data={data} period={shownPeriod} />
-      <WeightSection data={data} />
-      <TrainingSection data={data} period={shownPeriod} />
+      <HabitsSection data={data} period={shownPeriod} onAction={addHabit} />
+      <WeightSection data={data} onLog={logWeight} />
+      <TrainingSection data={data} period={shownPeriod} onAction={startWorkout} />
       <StrengthSection exercises={strength} onOpen={openExercise} />
     </ScrollView>
   );
@@ -72,7 +116,34 @@ export const DatosScreen = () => {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: Colors.bg },
   content: { paddingHorizontal: Spacing.lg, gap: Spacing.lg },
-  header: { gap: 4 },
-  overline: { ...Type.overline, color: Colors.text3 },
-  title: { ...Type.title, color: Colors.ink },
+  hero: { padding: 18, gap: 16 },
+  heroTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 14 },
+  heroCopy: { flex: 1, minWidth: 0, gap: 4 },
+  overline: { ...Type.label, fontSize: 10.5, color: Colors.heroSubtle, letterSpacing: 0.9 },
+  title: { ...Type.title, fontSize: 29, lineHeight: 34, letterSpacing: -0.7, color: Colors.heroText },
+  pill: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: Radius.pill,
+    backgroundColor: Colors.heroSurface,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.10)',
+  },
+  pillDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#A5B4FC' },
+  pillText: { ...Type.caption, ...tabular, fontSize: 12, color: Colors.heroMuted, fontFamily: 'Outfit_600SemiBold' },
+  emblem: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: Colors.heroSurface,
+    borderWidth: 1,
+    borderColor: Colors.heroBorder,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
 });

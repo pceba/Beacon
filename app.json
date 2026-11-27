@@ -26,7 +26,7 @@
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "monochromeImage": "./assets/adaptive-icon-mono.png",
-        "backgroundColor": "#2448D8"
+        "backgroundColor": "#11151E"
       },
       "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": false,
@@ -39,7 +39,7 @@
       [
         "expo-notifications",
         {
-          "color": "#2448D8",
+          "color": "#11151E",
           "icon": "./assets/notification-icon.png"
         }
       ],

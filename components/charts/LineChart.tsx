@@ -1,7 +1,9 @@
-import React, { useState } from 'react';
+import React, { useEffect, useId, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import Svg, { Circle, Line, Path, Text as SvgText } from 'react-native-svg';
+import Svg, { Circle, Defs, Line, LinearGradient, Path, Stop, Text as SvgText } from 'react-native-svg';
 import { Colors } from '../../constants/colors';
+import { heroShadow } from '../../constants/spacing';
+import { tabular } from '../../constants/typography';
 import { selection } from '../../lib/haptics';
 import { useChartWidth } from './useChartWidth';
 
@@ -17,12 +19,15 @@ type Props = {
   endLabel: string;
   markIndex?: number | null;
   markLabel?: string;
+  color?: string;
+  hideTooltip?: boolean;
+  onSelect?: (point: ChartPoint | null, index: number | null) => void;
 };
 
-const HEIGHT = 148;
+const HEIGHT = 152;
 const GUTTER = 34;
-const TOP = 16;
-const BASE = 108;
+const TOP = 18;
+const BASE = 112;
 const PAD = 10;
 
 const bounds = (values: number[]) => {
@@ -32,9 +37,44 @@ const bounds = (values: number[]) => {
   return { min: lo, max: hi };
 };
 
-export const LineChart = ({ points, startLabel, endLabel, markIndex = null, markLabel }: Props) => {
+const smoothCurve = (pts: Array<{ x: number; y: number }>) => {
+  if (pts.length === 0) return '';
+  if (pts.length === 1) return `M${pts[0].x.toFixed(1)} ${pts[0].y.toFixed(1)}`;
+  let d = `M${pts[0].x.toFixed(1)} ${pts[0].y.toFixed(1)}`;
+  for (let i = 0; i < pts.length - 1; i += 1) {
+    const p0 = pts[Math.max(0, i - 1)];
+    const p1 = pts[i];
+    const p2 = pts[i + 1];
+    const p3 = pts[Math.min(pts.length - 1, i + 2)];
+    const cp1x = p1.x + (p2.x - p0.x) / 6;
+    const cp1y = Math.max(TOP - 4, Math.min(BASE, p1.y + (p2.y - p0.y) / 6));
+    const cp2x = p2.x - (p3.x - p1.x) / 6;
+    const cp2y = Math.max(TOP - 4, Math.min(BASE, p2.y - (p3.y - p1.y) / 6));
+    d += ` C${cp1x.toFixed(1)} ${cp1y.toFixed(1)} ${cp2x.toFixed(1)} ${cp2y.toFixed(1)} ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`;
+  }
+  return d;
+};
+
+export const LineChart = ({
+  points,
+  startLabel,
+  endLabel,
+  markIndex = null,
+  markLabel,
+  color = Colors.ink,
+  hideTooltip = false,
+  onSelect,
+}: Props) => {
   const { width, onLayout } = useChartWidth();
+  const rawId = useId();
+  const gradId = `line-${rawId.replace(/[^a-zA-Z0-9]/g, '')}`;
   const [selected, setSelected] = useState<number | null>(null);
+
+  useEffect(() => {
+    setSelected(null);
+    onSelect?.(null, null);
+  }, [endLabel, onSelect, points.length, startLabel]);
+
   const values = points.map((point) => point.value);
   const { min, max } = values.length ? bounds(values) : { min: 0, max: 1 };
   const plotRight = Math.max(width - GUTTER, PAD + 8);
@@ -45,46 +85,92 @@ export const LineChart = ({ points, startLabel, endLabel, markIndex = null, mark
     return PAD + 8 + (index / (points.length - 1)) * inner;
   };
   const plotted = points.map((point, index) => ({ ...point, x: xOf(index), y: yOf(point.value) }));
-  const line = plotted.length ? `M${plotted.map((point) => `${point.x.toFixed(1)} ${point.y.toFixed(1)}`).join(' L')}` : '';
+  const line = smoothCurve(plotted);
   const area = line ? `${line} L${plotted[plotted.length - 1].x.toFixed(1)} ${BASE} L${plotted[0].x.toFixed(1)} ${BASE} Z` : '';
   const ticks = max - min <= 4 ? Array.from({ length: max - min + 1 }, (_, index) => min + index) : [min, Math.round((min + max) / 2), max];
 
   const choose = (index: number) => {
+    const point = points[index];
+    if (!point) return;
     selection();
-    setSelected((current) => (current === index ? null : index));
+    const next = selected === index ? null : index;
+    setSelected(next);
+    onSelect?.(next != null ? point : null, next);
   };
+
+  const clear = () => {
+    if (selected == null) return;
+    setSelected(null);
+    onSelect?.(null, null);
+  };
+
+  const selectedPoint = selected != null ? plotted[selected] ?? null : null;
 
   return (
     <View onLayout={onLayout} style={styles.wrap}>
       {width > 0 && plotted.length > 0 ? (
         <>
           <Svg width={width} height={HEIGHT} viewBox={`0 0 ${width} ${HEIGHT}`}>
+            <Defs>
+              <LinearGradient id={gradId} x1="0%" y1="0%" x2="0%" y2="100%">
+                <Stop offset="0%" stopColor={color} stopOpacity={0.18} />
+                <Stop offset="100%" stopColor={color} stopOpacity={0} />
+              </LinearGradient>
+            </Defs>
             {ticks.map((tick) => (
               <React.Fragment key={tick}>
-                <Line x1={0} x2={plotRight} y1={yOf(tick)} y2={yOf(tick)} stroke={Colors.line} strokeWidth={1} />
+                <Line x1={0} x2={plotRight} y1={yOf(tick)} y2={yOf(tick)} stroke={Colors.line} strokeDasharray="3 4" strokeWidth={1} />
                 <SvgText x={width - 2} y={yOf(tick) + 4} textAnchor="end" fontSize={11} fill={Colors.text4} fontFamily="Outfit_400Regular">
                   {String(tick)}
                 </SvgText>
               </React.Fragment>
             ))}
-            <Path d={area} fill={Colors.text2} fillOpacity={0.08} />
-            <Path d={line} fill="none" stroke={Colors.text2} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+            <Path d={area} fill={`url(#${gradId})`} />
+            {selectedPoint ? (
+              <Line
+                x1={selectedPoint.x}
+                x2={selectedPoint.x}
+                y1={TOP - 4}
+                y2={BASE}
+                stroke={color}
+                strokeOpacity={0.35}
+                strokeDasharray="3 3"
+                strokeWidth={1.2}
+              />
+            ) : null}
+            <Path d={line} fill="none" stroke={color} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" />
             {plotted.map((point, index) => {
-              if (index === markIndex) return null;
+              if (index === markIndex && selected !== index) return null;
               const last = index === plotted.length - 1;
-              return <Circle key={index} cx={point.x} cy={point.y} r={last ? 5 : 3} fill={last ? Colors.ink : Colors.text2} stroke="#FFFFFF" strokeWidth={2} />;
+              const isSel = selected === index;
+              const emphasized = isSel || (selected == null && last);
+              return (
+                <React.Fragment key={index}>
+                  {emphasized ? <Circle cx={point.x} cy={point.y} r={isSel ? 11 : 9} fill={color} fillOpacity={isSel ? 0.2 : 0.14} /> : null}
+                  <Circle
+                    cx={point.x}
+                    cy={point.y}
+                    r={isSel ? 5.5 : emphasized ? 5 : 3}
+                    fill={emphasized ? color : Colors.text2}
+                    fillOpacity={selected != null && !isSel ? 0.45 : 1}
+                    stroke="#FFFFFF"
+                    strokeWidth={2}
+                  />
+                </React.Fragment>
+              );
             })}
-            {markIndex != null && plotted[markIndex] ? (
+            {markIndex != null && plotted[markIndex] && selected !== markIndex ? (
               <>
-                <Circle cx={plotted[markIndex].x} cy={plotted[markIndex].y} r={6} fill={Colors.workout} stroke="#FFFFFF" strokeWidth={2} />
+                <Circle cx={plotted[markIndex].x} cy={plotted[markIndex].y} r={10} fill={Colors.workout} fillOpacity={0.18} />
+                <Circle cx={plotted[markIndex].x} cy={plotted[markIndex].y} r={5.5} fill={Colors.workout} stroke="#FFFFFF" strokeWidth={2} />
                 {markLabel ? (
                   <SvgText
                     x={plotted[markIndex].x}
-                    y={plotted[markIndex].y < 28 ? plotted[markIndex].y + 18 : plotted[markIndex].y - 12}
+                    y={plotted[markIndex].y < 28 ? plotted[markIndex].y + 20 : plotted[markIndex].y - 13}
                     textAnchor="middle"
                     fontSize={11}
                     fontWeight="600"
-                    fill={Colors.text2}
+                    fill={Colors.workout}
                     fontFamily="Outfit_600SemiBold"
                   >
                     {markLabel}
@@ -92,28 +178,41 @@ export const LineChart = ({ points, startLabel, endLabel, markIndex = null, mark
                 ) : null}
               </>
             ) : null}
-            <SvgText x={plotted[0].x} y={136} fontSize={11} fill={Colors.text4} fontFamily="Outfit_400Regular">
+            <SvgText x={plotted[0].x} y={140} fontSize={11} fill={Colors.text4} fontFamily="Outfit_400Regular">
               {startLabel}
             </SvgText>
-            <SvgText x={plotted[plotted.length - 1].x} y={136} textAnchor="end" fontSize={11} fill={Colors.text4} fontFamily="Outfit_400Regular">
+            <SvgText x={plotted[plotted.length - 1].x} y={140} textAnchor="end" fontSize={11} fill={Colors.text4} fontFamily="Outfit_400Regular">
               {endLabel}
             </SvgText>
           </Svg>
-          <Pressable accessibilityLabel="Cerrar detalle" style={styles.dismiss} onPress={() => setSelected(null)} />
-          {plotted.map((point, index) => (
-            <Pressable
-              key={`hit-${index}`}
-              accessibilityRole="button"
-              accessibilityLabel={point.accessibilityLabel}
-              accessibilityState={{ selected: selected === index }}
-              onPress={() => choose(index)}
-              style={[styles.hit, { left: point.x - 16, top: point.y - 16 }]}
-            />
-          ))}
-          {selected != null && plotted[selected] ? (
-            <View pointerEvents="none" style={[styles.tip, { left: Math.max(4, Math.min(plotted[selected].x - 58, width - 128)), top: Math.max(0, plotted[selected].y - 34) }]}>
+          <Pressable accessibilityLabel="Cerrar detalle" style={styles.dismiss} onPress={clear} />
+          {plotted.map((point, index) => {
+            const leftEdge = index === 0 ? 0 : (plotted[index - 1].x + point.x) / 2;
+            const rightEdge = index === plotted.length - 1 ? plotRight : (point.x + plotted[index + 1].x) / 2;
+            return (
+              <Pressable
+                key={`hit-${index}`}
+                accessibilityRole="button"
+                accessibilityLabel={point.accessibilityLabel}
+                accessibilityState={{ selected: selected === index }}
+                onPress={() => choose(index)}
+                style={[styles.hitColumn, { left: leftEdge, width: Math.max(24, rightEdge - leftEdge), height: BASE + 10 }]}
+              />
+            );
+          })}
+          {!hideTooltip && selectedPoint ? (
+            <View
+              pointerEvents="none"
+              style={[
+                styles.tip,
+                {
+                  left: Math.max(4, Math.min(selectedPoint.x - 62, width - 134)),
+                  top: Math.max(0, selectedPoint.y - 38),
+                },
+              ]}
+            >
               <Text numberOfLines={1} style={styles.tipText}>
-                {plotted[selected].tooltip}
+                {selectedPoint.tooltip}
               </Text>
             </View>
           ) : null}
@@ -128,15 +227,18 @@ export const LineChart = ({ points, startLabel, endLabel, markIndex = null, mark
 const styles = StyleSheet.create({
   wrap: { minHeight: HEIGHT },
   dismiss: { ...StyleSheet.absoluteFillObject },
-  hit: { position: 'absolute', width: 32, height: 32 },
+  hitColumn: { position: 'absolute', top: 0 },
   tip: {
     position: 'absolute',
-    height: 24,
-    borderRadius: 8,
-    backgroundColor: Colors.ink,
+    height: 28,
+    borderRadius: 10,
+    backgroundColor: Colors.heroBg,
+    borderWidth: 1,
+    borderColor: Colors.heroBorder,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 8,
+    paddingHorizontal: 10,
+    ...heroShadow,
   },
-  tipText: { color: Colors.surface, fontFamily: 'Outfit_600SemiBold', fontSize: 12 },
+  tipText: { ...tabular, color: Colors.heroText, fontFamily: 'Outfit_600SemiBold', fontSize: 12 },
 });

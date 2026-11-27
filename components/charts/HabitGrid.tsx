@@ -69,20 +69,20 @@ export const HabitGrid = ({ mode, days, rows }: Props) => {
 };
 
 const styles = StyleSheet.create({
-  grid: { gap: 6 },
+  grid: { gap: 8 },
   line: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   nameSlot: { flex: 1 },
-  name: { flex: 1, ...Type.body, fontSize: 14, lineHeight: 18, color: Colors.ink },
+  name: { flex: 1, ...Type.bodyStrong, fontSize: 14, lineHeight: 18, color: Colors.ink },
   day: { width: 22, textAlign: 'center', fontFamily: 'Outfit_600SemiBold', fontSize: 11, color: Colors.text4 },
   dayToday: { color: Colors.ink },
-  cell: { width: 22, height: 22, borderRadius: 6 },
-  today: { borderWidth: 1.5, borderColor: '#C4CAD3' },
-  todayOn: { borderColor: 'rgba(255,255,255,0.7)' },
+  cell: { width: 22, height: 22, borderRadius: 7 },
+  today: { borderWidth: 1.5, borderColor: Colors.ink },
+  todayOn: { borderColor: 'rgba(255,255,255,0.75)' },
   pctSlot: { width: 44 },
   pct: { width: 44, textAlign: 'right', ...tabular, fontFamily: 'Outfit_600SemiBold', fontSize: 13, color: Colors.text2 },
   meters: { gap: 12 },
-  meterName: { width: 118, ...Type.body, fontSize: 14, lineHeight: 18, color: Colors.ink },
+  meterName: { width: 118, ...Type.bodyStrong, fontSize: 14, lineHeight: 18, color: Colors.ink },
   meterRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  track: { flex: 1, height: 8, borderRadius: 4, backgroundColor: Colors.line, overflow: 'hidden' },
-  fill: { height: 8, borderRadius: 4 },
+  track: { flex: 1, height: 9, borderRadius: 99, backgroundColor: Colors.fill, borderWidth: 1, borderColor: Colors.hairline, overflow: 'hidden' },
+  fill: { height: 9, borderRadius: 99 },
 });

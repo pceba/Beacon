@@ -7,9 +7,11 @@ import { Colors } from '../../constants/colors';
 import { Spacing } from '../../constants/spacing';
 import { useDayKey } from '../../hooks/useDayKey';
 import { selection } from '../../lib/haptics';
+import { useMachine } from '../../lib/machine';
 import { getStored, setStored } from '../../lib/storage';
+import { Task } from '../../types/database';
 import { PlanStackParamList, RootStackParamList } from '../../types/navigation';
-import { addDays, fromKey, keyOf, timeOf } from '../../utils/dates';
+import { fromKey, keyOf, timeOf } from '../../utils/dates';
 import { monthDay } from '../../utils/labels';
 import { AddChoiceSheet } from './components/AddChoiceSheet';
 import { DayView } from './components/DayView';
@@ -19,7 +21,8 @@ import { PlanHeader } from './components/PlanHeader';
 import { WeekView } from './components/WeekView';
 import { usePlanData } from './hooks/usePlanData';
 import { useTaskActions } from './hooks/useTaskActions';
-import { creationDay, isPlanView, monthAt, monthIndexOf, periodRange, periodTitle, PlanView, weekAt, weekIndexOf } from './planPeriods';
+import { planNavigationMachine } from './planNavigationMachine';
+import { creationDay, isPlanView, monthAt, periodRange, periodTitle, PlanView, weekAt } from './planPeriods';
 
 const VIEW_KEY = 'lifepp_plan_view';
 
@@ -32,128 +35,127 @@ export const PlanScreen = () => {
   const today = useDayKey();
   // Ancla fija de los pagers: sus páginas se cuentan desde el día en que se abrió Plan.
   const [origin] = useState(() => fromKey(keyOf(new Date())));
-  const [view, setView] = useState<PlanView | null>(null);
-  const [selected, setSelected] = useState(today);
-  const [monthIndex, setMonthIndex] = useState(() => monthIndexOf(origin, origin));
-  const [weekIndex, setWeekIndex] = useState(() => weekIndexOf(origin, origin));
-  const [adding, setAdding] = useState(false);
+  const { state, send } = useMachine(planNavigationMachine, { origin, today });
   const actions = useTaskActions();
 
   useEffect(() => {
     let active = true;
     getStored(VIEW_KEY)
-      .then((stored) => active && setView(isPlanView(stored) ? stored : 'month'))
+      .then((stored) => {
+        if (active) send({ type: 'HYDRATED', view: isPlanView(stored) ? stored : 'month' });
+      })
       .catch((error) => {
         console.error(error);
-        if (active) setView('month');
+        if (active) send({ type: 'HYDRATED', view: 'month' });
       });
     return () => {
       active = false;
     };
-  }, []);
+  }, [send]);
 
-  const current = view ?? 'month';
+  const { phase, view, selected, monthIndex, weekIndex, addSheetOpen } = state;
   const anchor = useMemo(() => {
-    if (current === 'month') return monthAt(monthIndex, origin);
-    if (current === 'week') return weekAt(weekIndex, origin);
+    if (view === 'month') return monthAt(monthIndex, origin);
+    if (view === 'week') return weekAt(weekIndex, origin);
     return fromKey(selected);
-  }, [current, monthIndex, origin, selected, weekIndex]);
-  const range = useMemo(() => periodRange(current, anchor), [anchor, current]);
-  const title = useMemo(() => periodTitle(current, anchor), [anchor, current]);
-  const data = usePlanData(range, current === 'day' || current === 'list');
+  }, [monthIndex, origin, selected, view, weekIndex]);
+  const range = useMemo(() => periodRange(view, anchor), [anchor, view]);
+  const title = useMemo(() => periodTitle(view, anchor), [anchor, view]);
+  const data = usePlanData(range, view === 'day' || view === 'list');
 
-  const selectDay = useCallback(
-    (key: string, next?: PlanView) => {
-      const date = fromKey(key);
-      setSelected(key);
-      setMonthIndex(monthIndexOf(date, origin));
-      setWeekIndex(weekIndexOf(date, origin));
-      if (next) {
-        setView(next);
-        void setStored(VIEW_KEY, next).catch((error) => console.error(error));
-      }
-    },
-    [origin],
-  );
+  const persistView = useCallback((next: PlanView) => {
+    void setStored(VIEW_KEY, next).catch((error) => console.error(error));
+  }, []);
 
   const changeView = useCallback(
     (next: PlanView) => {
-      const date = fromKey(selected);
-      setMonthIndex(monthIndexOf(date, origin));
-      setWeekIndex(weekIndexOf(date, origin));
-      setView(next);
-      void setStored(VIEW_KEY, next).catch((error) => console.error(error));
+      send({ type: 'CHANGE_VIEW', view: next });
+      persistView(next);
     },
-    [origin, selected],
+    [persistView, send],
   );
 
   const goToday = useCallback(() => {
     selection();
-    selectDay(today);
-  }, [selectDay, today]);
+    send({ type: 'SELECT_DAY', key: today });
+  }, [send, today]);
 
-  const onMonthIndex = useCallback((index: number) => {
-    selection();
-    setMonthIndex(index);
-  }, []);
+  const onMonthIndex = useCallback(
+    (index: number) => {
+      selection();
+      send({ type: 'SET_MONTH_INDEX', index });
+    },
+    [send],
+  );
 
-  const onWeekIndex = useCallback((index: number) => {
-    selection();
-    setWeekIndex(index);
-  }, []);
+  const onWeekIndex = useCallback(
+    (index: number) => {
+      selection();
+      send({ type: 'SET_WEEK_INDEX', index });
+    },
+    [send],
+  );
 
   const openDay = useCallback(
     (key: string) => {
       selection();
-      selectDay(key, 'day');
+      send({ type: 'OPEN_DAY', key });
+      persistView('day');
     },
-    [selectDay],
+    [persistView, send],
   );
 
   const pickDay = useCallback(
     (key: string) => {
       selection();
-      selectDay(key);
+      send({ type: 'SELECT_DAY', key });
     },
-    [selectDay],
+    [send],
   );
 
-  const shiftBy = useCallback(
-    (days: number) => {
+  const shiftDay = useCallback(
+    (direction: -1 | 1) => {
       selection();
-      selectDay(keyOf(addDays(fromKey(selected), days)));
+      send({ type: 'SHIFT_DAYS', days: direction });
     },
-    [selectDay, selected],
+    [send],
   );
-  const shiftDay = useCallback((direction: -1 | 1) => shiftBy(direction), [shiftBy]);
-  const shiftWeek = useCallback((direction: -1 | 1) => shiftBy(direction * 7), [shiftBy]);
+
+  const shiftWeek = useCallback(
+    (direction: -1 | 1) => {
+      selection();
+      send({ type: 'SHIFT_DAYS', days: direction * 7 });
+    },
+    [send],
+  );
 
   const openEvent = useCallback((eventId: string) => navigation.navigate('EventDetailScreen', { eventId }), [navigation]);
+  const openEditTask = useCallback((task: Task) => navigation.navigate('AddTaskModal', { taskId: task.id }), [navigation]);
   const createAt = useCallback(
     (date: string, minutes: number) => navigation.navigate('EventDetailScreen', { date, time: timeOf(minutes) }),
     [navigation],
   );
 
-  const newDay = creationDay(current, anchor, selected);
+  const newDay = creationDay(view, anchor, selected);
   const addEvent = () => {
-    setAdding(false);
+    send({ type: 'CLOSE_ADD' });
     navigation.navigate('EventDetailScreen', { date: newDay });
   };
   const addTask = () => {
-    setAdding(false);
+    send({ type: 'CLOSE_ADD' });
     navigation.navigate('AddTaskModal', { date: newDay });
   };
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top + Spacing.lg }]}>
-      <PlanHeader title={title} view={current} onView={changeView} onToday={goToday} onAdd={() => setAdding(true)} />
+      <PlanHeader title={title} view={view} onView={changeView} onToday={goToday} onAdd={() => send({ type: 'OPEN_ADD' })} />
       {data.failed ? (
         <View style={styles.error}>
           <InlineError title="No se ha podido cargar el plan" body="Revisa la conexión y vuelve a intentarlo." onRetry={() => void data.refetch()} />
         </View>
       ) : null}
       <View style={styles.body}>
-        {view === 'month' ? (
+        {phase === 'ready' && view === 'month' ? (
           <MonthView
             index={monthIndex}
             todayDate={origin}
@@ -164,10 +166,19 @@ export const PlanScreen = () => {
             onDay={openDay}
           />
         ) : null}
-        {view === 'week' ? (
-          <WeekView index={weekIndex} todayDate={origin} buckets={data.buckets} onIndexChange={onWeekIndex} onSlot={createAt} onEvent={openEvent} onDay={openDay} />
+        {phase === 'ready' && view === 'week' ? (
+          <WeekView
+            index={weekIndex}
+            todayDate={origin}
+            buckets={data.buckets}
+            onIndexChange={onWeekIndex}
+            onSlot={createAt}
+            onEvent={openEvent}
+            onDay={openDay}
+            onRefresh={data.refetch}
+          />
         ) : null}
-        {view === 'day' ? (
+        {phase === 'ready' && view === 'day' ? (
           <DayView
             selected={selected}
             buckets={data.buckets}
@@ -176,10 +187,11 @@ export const PlanScreen = () => {
             onShiftDay={shiftDay}
             onSlot={createAt}
             onEvent={openEvent}
+            onEditTask={openEditTask}
             onRefresh={data.refetch}
           />
         ) : null}
-        {view === 'list' ? (
+        {phase === 'ready' && view === 'list' ? (
           <ListView
             selected={selected}
             today={today}
@@ -189,11 +201,18 @@ export const PlanScreen = () => {
             onSelect={pickDay}
             onShiftWeek={shiftWeek}
             onEvent={openEvent}
+            onEditTask={openEditTask}
             onRefresh={data.refetch}
           />
         ) : null}
       </View>
-      <AddChoiceSheet visible={adding} dayLabel={monthDay(fromKey(newDay))} onEvent={addEvent} onTask={addTask} onClose={() => setAdding(false)} />
+      <AddChoiceSheet
+        visible={addSheetOpen}
+        dayLabel={monthDay(fromKey(newDay))}
+        onEvent={addEvent}
+        onTask={addTask}
+        onClose={() => send({ type: 'CLOSE_ADD' })}
+      />
     </View>
   );
 };

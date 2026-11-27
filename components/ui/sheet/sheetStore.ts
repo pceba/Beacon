@@ -11,6 +11,7 @@ export type SheetEntry = {
   onClose: () => void;
   keepMounted: boolean;
   fullHeight: boolean;
+  tone?: 'light' | 'dark';
   label?: string;
 };
 

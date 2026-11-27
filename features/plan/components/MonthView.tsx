@@ -32,10 +32,12 @@ const MonthCell = memo(({ dayKey, date, label, inMonth, today, selected, bucket,
       accessibilityLabel={count ? `${label}, ${count} en el plan` : label}
       accessibilityState={{ selected }}
       onPress={() => onPress(dayKey)}
-      style={styles.cell}
+      style={({ pressed }) => [styles.cell, pressed ? styles.cellPressed : null]}
     >
       <View style={[styles.number, today ? styles.numberToday : selected ? styles.numberSelected : null]}>
-        <Text style={[styles.numberText, !inMonth ? styles.out : null, today ? styles.todayText : null]}>{formatNumber(date)}</Text>
+        <Text style={[styles.numberText, !inMonth ? styles.out : null, today ? styles.todayText : selected ? styles.selectedText : null]}>
+          {formatNumber(date)}
+        </Text>
       </View>
       <View style={styles.marks}>
         {marks.map((kind, index) => (
@@ -65,8 +67,8 @@ const MonthPage = memo(({ page, todayDate, buckets, today, selected, onDay }: Pa
   return (
     <View style={styles.page}>
       <View style={styles.card}>
-        {rows.map((row) => (
-          <View key={keyOf(row[0])} style={styles.row}>
+        {rows.map((row, rowIndex) => (
+          <View key={keyOf(row[0])} style={[styles.row, rowIndex === 0 ? styles.rowFirst : null]}>
             {row.map((date) => {
               const key = keyOf(date);
               return (
@@ -108,8 +110,8 @@ export const MonthView = ({ index, todayDate, buckets, today, selected, onIndexC
   return (
     <View style={styles.root}>
       <View style={styles.letters}>
-        {WEEKDAY_LETTERS.map((letter) => (
-          <Text key={letter} style={styles.letter}>
+        {WEEKDAY_LETTERS.map((letter, idx) => (
+          <Text key={letter} style={[styles.letter, idx >= 5 ? styles.letterWeekend : null]}>
             {letter}
           </Text>
         ))}
@@ -121,30 +123,36 @@ export const MonthView = ({ index, todayDate, buckets, today, selected, onIndexC
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  letters: { flexDirection: 'row', paddingHorizontal: Spacing.lg + 4, marginTop: Spacing.s16, marginBottom: 6 },
+  letters: { flexDirection: 'row', paddingHorizontal: Spacing.lg + 4, marginTop: Spacing.md, marginBottom: 6 },
   letter: { flex: 1, textAlign: 'center', ...Type.label, color: Colors.text3 },
+  letterWeekend: { color: Colors.text4 },
   page: { flex: 1, paddingHorizontal: Spacing.lg, paddingBottom: Spacing.md },
   card: {
     flex: 1,
     maxHeight: 6 * 72 + 4,
     backgroundColor: Colors.surface,
     borderRadius: Radius.lg,
+    borderWidth: 1,
+    borderColor: Colors.hairline,
     paddingHorizontal: 4,
     paddingBottom: 4,
     overflow: 'hidden',
     ...cardShadow,
   },
-  row: { flex: 1, flexDirection: 'row' },
-  cell: { flex: 1, minHeight: 44, borderTopWidth: 1, borderTopColor: Colors.line, alignItems: 'center', paddingTop: 6, gap: 6 },
-  number: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
-  numberToday: { backgroundColor: Colors.ink },
-  numberSelected: { borderWidth: 1.5, borderColor: Colors.ink },
-  numberText: { fontFamily: Type.bodyStrong.fontFamily, fontSize: 15, lineHeight: 20, ...tabular, color: Colors.ink },
+  row: { flex: 1, flexDirection: 'row', borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: Colors.line },
+  rowFirst: { borderTopWidth: 0 },
+  cell: { flex: 1, minHeight: 44, alignItems: 'center', paddingTop: 7, gap: 6, borderRadius: 10 },
+  cellPressed: { backgroundColor: Colors.fill, transform: [{ scale: 0.94 }] },
+  number: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
+  numberToday: { backgroundColor: Colors.heroBg },
+  numberSelected: { backgroundColor: Colors.accentSoft, borderWidth: 1.5, borderColor: Colors.accent },
+  numberText: { fontFamily: Type.bodyStrong.fontFamily, fontSize: 14.5, lineHeight: 19, ...tabular, color: Colors.ink },
+  selectedText: { color: Colors.accent },
   out: { color: Colors.text4 },
   todayText: { color: Colors.surface },
   marks: { flexDirection: 'row', alignItems: 'center', gap: 3, height: 12 },
   dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: Colors.accent },
-  square: { width: 6, height: 6, borderRadius: 1.5, backgroundColor: Colors.text2 },
-  squareDone: { width: 6, height: 6, borderRadius: 1.5, backgroundColor: Colors.text4 },
+  square: { width: 6, height: 6, borderRadius: 2, backgroundColor: Colors.text2 },
+  squareDone: { width: 6, height: 6, borderRadius: 2, backgroundColor: Colors.text4 },
   more: { fontFamily: Type.bodyStrong.fontFamily, fontSize: 10, lineHeight: 12, color: Colors.text3, ...tabular },
 });

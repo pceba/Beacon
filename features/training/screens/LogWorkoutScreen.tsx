@@ -7,20 +7,23 @@ import { Dumbbell, History } from 'lucide-react-native';
 import { Card } from '../../../components/ui/Card';
 import { ConfirmSheet } from '../../../components/ui/ConfirmSheet';
 import { EmptyState } from '../../../components/ui/EmptyState';
+import { HeroCard } from '../../../components/ui/HeroCard';
 import { ListRow } from '../../../components/ui/ListRow';
 import { Sheet } from '../../../components/ui/Sheet';
 import { Colors } from '../../../constants/colors';
-import { Spacing } from '../../../constants/spacing';
-import { Type } from '../../../constants/typography';
+import { Radius, Spacing } from '../../../constants/spacing';
+import { Type, tabular } from '../../../constants/typography';
 import { toast } from '../../../lib/toast';
 import { LogStackParamList } from '../../../types/navigation';
 import { useReturnToToday } from '../../../utils/finishLog';
+import { formatNumber } from '../../../utils/format';
 import { ActionMenu, MenuItem } from '../components/ActionMenu';
 import { ActiveWorkoutCard } from '../components/ActiveWorkoutCard';
 import { RoutineRow } from '../components/RoutineRow';
 import { ScreenBar } from '../components/ScreenBar';
 import { StartTiles } from '../components/StartTiles';
 import { useStartActions } from '../hooks/useStartActions';
+import { weekdayDay } from '../labels';
 import { trainingQueries } from '../trainingQueries';
 
 const ROUTINE_MENU: MenuItem[] = [
@@ -29,7 +32,14 @@ const ROUTINE_MENU: MenuItem[] = [
   { key: 'delete', label: 'Eliminar', danger: true },
 ];
 
-type Dialog = 'menu' | 'delete' | 'discard' | null;
+// Hojas mutuamente excluyentes de la pantalla Empezar: cada una lleva su objetivo obligatorio.
+type StartDialog =
+  | { kind: 'closed' }
+  | { kind: 'routineMenu'; routineId: string }
+  | { kind: 'confirmDeleteRoutine'; routineId: string }
+  | { kind: 'confirmDiscardWorkout'; workoutId: string };
+
+const CLOSED: StartDialog = { kind: 'closed' };
 
 // Empezar (DESIGN.md §7.1): entreno en curso, empezar vacío, repetir, rutinas e historial.
 export const LogWorkoutScreen = () => {
@@ -42,8 +52,7 @@ export const LogWorkoutScreen = () => {
   const active = useQuery(trainingQueries.active('any'));
   const last = useQuery(trainingQueries.last());
   const routines = useQuery(trainingQueries.routines());
-  const [dialog, setDialog] = useState<Dialog>(null);
-  const [routineId, setRoutineId] = useState<string | null>(null);
+  const [dialog, setDialog] = useState<StartDialog>(CLOSED);
 
   const failed = active.isError || last.isError || routines.isError;
   useEffect(() => {
@@ -57,26 +66,27 @@ export const LogWorkoutScreen = () => {
     [last.data],
   );
   const list = routines.data ?? [];
-  const selected = list.find((routine) => routine.id === routineId) ?? null;
+  const selectedRoutineId = dialog.kind === 'routineMenu' || dialog.kind === 'confirmDeleteRoutine' ? dialog.routineId : null;
+  const selected = selectedRoutineId ? list.find((routine) => routine.id === selectedRoutineId) ?? null : null;
 
   const close = useCallback(() => navigation.goBack(), [navigation]);
-  const closeDialog = useCallback(() => setDialog(null), []);
+  const closeDialog = useCallback(() => setDialog(CLOSED), []);
   const onRepeat = useCallback(() => {
     if (last.data) actions.repeat(last.data.workout.id);
   }, [actions, last.data]);
   const onMenu = useCallback((id: string) => {
-    setRoutineId(id);
-    setDialog('menu');
+    setDialog({ kind: 'routineMenu', routineId: id });
   }, []);
   const onRoutineMenu = useCallback(
     (key: string) => {
-      if (key === 'delete') return setDialog('delete');
-      setDialog(null);
-      if (!routineId) return;
+      if (dialog.kind !== 'routineMenu') return;
+      const { routineId } = dialog;
+      if (key === 'delete') return setDialog({ kind: 'confirmDeleteRoutine', routineId });
+      setDialog(CLOSED);
       if (key === 'edit') actions.editRoutine(routineId);
       if (key === 'duplicate') void actions.duplicate(routineId);
     },
-    [actions, routineId],
+    [actions, dialog],
   );
 
   return (
@@ -85,10 +95,27 @@ export const LogWorkoutScreen = () => {
       <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + Spacing.xxl }]}>
         {current ? (
           <>
-            <ActiveWorkoutCard workout={current} onContinue={() => actions.open(current.id)} onDiscard={() => setDialog('discard')} />
+            <ActiveWorkoutCard
+              workout={current}
+              onContinue={() => actions.open(current.id)}
+              onDiscard={() => setDialog({ kind: 'confirmDiscardWorkout', workoutId: current.id })}
+            />
             <Text style={styles.note}>Termina o descarta el entreno en curso para empezar otro.</Text>
           </>
-        ) : null}
+        ) : (
+          <HeroCard accent="#4C73FF" accentOpacity={0.26} style={styles.hero}>
+            <View style={styles.heroBadge}>
+              <Dumbbell color="#93B4FF" size={12} strokeWidth={2.4} />
+              <Text style={styles.heroBadgeText}>
+                {list.length === 1 ? '1 rutina lista' : `${formatNumber(list.length)} rutinas listas`}
+              </Text>
+            </View>
+            <Text style={styles.heroTitle}>Listo para entrenar</Text>
+            <Text style={styles.heroSub}>
+              {lastInfo ? `Último: ${lastInfo.name} · ${weekdayDay(lastInfo.startedAt)}` : 'Empieza una sesión libre o crea tu primera rutina.'}
+            </Text>
+          </HeroCard>
+        )}
         <StartTiles locked={locked} last={lastInfo} onBlank={actions.startBlank} onRepeat={onRepeat} />
         <View style={styles.sectionHead}>
           <Text style={styles.section}>Rutinas</Text>
@@ -118,28 +145,30 @@ export const LogWorkoutScreen = () => {
           <ListRow title="Historial" icon={History} iconColor={Colors.workout} iconSoft={Colors.workoutSoft} chevron last onPress={actions.history} />
         </Card>
       </ScrollView>
-      <Sheet visible={dialog === 'menu'} onClose={closeDialog} label="Opciones de la rutina">
+      <Sheet visible={dialog.kind === 'routineMenu'} onClose={closeDialog} label="Opciones de la rutina">
         <ActionMenu title={selected?.name} items={ROUTINE_MENU} onSelect={onRoutineMenu} />
       </Sheet>
       <ConfirmSheet
-        visible={dialog === 'delete'}
+        visible={dialog.kind === 'confirmDeleteRoutine'}
         title="¿Eliminar la rutina?"
         body="Los entrenos que hiciste con ella no se borran."
         confirmLabel="Eliminar"
         onConfirm={() => {
-          setDialog(null);
-          if (routineId) void actions.removeRoutine(routineId);
+          const targetId = dialog.kind === 'confirmDeleteRoutine' ? dialog.routineId : null;
+          setDialog(CLOSED);
+          if (targetId) void actions.removeRoutine(targetId);
         }}
         onClose={closeDialog}
       />
       <ConfirmSheet
-        visible={dialog === 'discard'}
+        visible={dialog.kind === 'confirmDiscardWorkout'}
         title="¿Descartar el entreno?"
         body="Se borran sus ejercicios y series."
         confirmLabel="Descartar"
         onConfirm={() => {
-          setDialog(null);
-          if (current) void actions.discardActive(current.id);
+          const workoutId = dialog.kind === 'confirmDiscardWorkout' ? dialog.workoutId : null;
+          setDialog(CLOSED);
+          if (workoutId) void actions.discardActive(workoutId);
         }}
         onClose={closeDialog}
       />
@@ -150,6 +179,22 @@ export const LogWorkoutScreen = () => {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: Colors.bg },
   content: { paddingHorizontal: Spacing.lg, gap: Spacing.md },
+  hero: { padding: 18, gap: 8 },
+  heroBadge: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: Radius.pill,
+    backgroundColor: Colors.heroSurface,
+    borderWidth: 1,
+    borderColor: Colors.heroBorder,
+  },
+  heroBadgeText: { ...Type.caption, ...tabular, fontSize: 11.5, color: Colors.heroMuted, fontFamily: 'Outfit_600SemiBold' },
+  heroTitle: { ...Type.headline, fontSize: 24, lineHeight: 29, letterSpacing: -0.5, color: Colors.heroText },
+  heroSub: { ...Type.caption, fontSize: 13, color: Colors.heroMuted },
   note: { ...Type.caption, color: Colors.text3 },
   sectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: Spacing.sm },
   section: { ...Type.section, color: Colors.ink },

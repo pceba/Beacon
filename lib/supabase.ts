@@ -4,6 +4,7 @@ import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from '../constants/supabase';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { blankQuery, LocalQuery } from './localQuery';
 import { runLocalQuery } from './localStore';
+import { markCloudSuccess, markLocalFallback } from './syncState';
 
 const client = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
   auth: {
@@ -79,6 +80,7 @@ const wrap = (table: string, builder: object, query: LocalQuery): object =>
         const call = (target as PromiseLike<{ error?: unknown }>).then.bind(target);
         return (resolve: (value: unknown) => unknown, reject?: (reason: unknown) => unknown) => {
           const locally = async () => {
+            markLocalFallback();
             try {
               resolve(await runLocalQuery(table, query));
             } catch (error) {
@@ -88,6 +90,12 @@ const wrap = (table: string, builder: object, query: LocalQuery): object =>
           return call(
             async (result: { error?: unknown; data?: unknown }) => {
               if (result?.error) return locally();
+              markCloudSuccess();
+              // Si un borrado o edición triunfa en remoto, se refleja también en local
+              // para que un select remoto vacío nunca resucite filas locales borradas o viejas.
+              if (query.op === 'delete' || query.op === 'update') {
+                await runLocalQuery(table, query).catch(() => undefined);
+              }
               const remoteEmpty = !result || result.data == null || (Array.isArray(result.data) && result.data.length === 0);
               if (remoteEmpty && (query.op === 'select' || query.op === null)) {
                 const local = await runLocalQuery(table, query);

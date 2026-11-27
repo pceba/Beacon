@@ -44,7 +44,7 @@ export const TimePill = ({ value, onChange, label }: Props) => {
         accessibilityRole="button"
         accessibilityLabel={`${label}, ${value}`}
         onPress={() => setOpen((current) => !current)}
-        style={styles.pill}
+        style={({ pressed }) => [styles.pill, pressed ? styles.pillPressed : null]}
       >
         <Text maxFontSizeMultiplier={1.3} style={styles.time}>
           {value}
@@ -65,13 +65,16 @@ export const TimePill = ({ value, onChange, label }: Props) => {
 
 const styles = StyleSheet.create({
   pill: {
-    minWidth: 72,
-    minHeight: 44,
-    paddingHorizontal: 12,
+    minWidth: 74,
+    minHeight: 40,
+    paddingHorizontal: 14,
     borderRadius: Radius.pill,
-    backgroundColor: Colors.bg,
+    backgroundColor: Colors.fill,
+    borderWidth: 1,
+    borderColor: Colors.hairline,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  time: { ...Type.bodyStrong, ...tabular, color: Colors.ink },
+  pillPressed: { backgroundColor: Colors.track, transform: [{ scale: 0.96 }] },
+  time: { ...Type.bodyStrong, fontSize: 15, ...tabular, color: Colors.ink },
 });

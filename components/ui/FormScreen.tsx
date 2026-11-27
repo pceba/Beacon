@@ -23,13 +23,25 @@ export const FormScreen = ({ title, saveLabel, onSave, loading, children, footer
   return (
     <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <View style={[styles.header, { paddingTop: insets.top }]}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Cancelar" onPress={() => navigation.goBack()} style={styles.cancel}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Cancelar"
+          onPress={() => navigation.goBack()}
+          style={({ pressed }) => [styles.cancel, pressed ? styles.cancelPressed : null]}
+        >
           <Text style={styles.cancelText}>Cancelar</Text>
         </Pressable>
-        <Text style={styles.title}>{title}</Text>
+        <Text numberOfLines={1} style={styles.title}>
+          {title}
+        </Text>
         <View style={styles.cancel} />
       </View>
-      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 120 }]} keyboardShouldPersistTaps="handled">
+      <ScrollView
+        contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 120 }]}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        showsVerticalScrollIndicator={false}
+      >
         {children}
         {footer}
       </ScrollView>
@@ -44,8 +56,9 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: Colors.bg },
   header: { minHeight: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   cancel: { minWidth: 88, minHeight: 44, justifyContent: 'center', paddingHorizontal: Spacing.lg },
+  cancelPressed: { opacity: 0.55 },
   cancelText: { ...Type.body, color: Colors.text2 },
-  title: { ...Type.bodyStrong, color: Colors.ink },
+  title: { ...Type.bodyStrong, color: Colors.ink, flexShrink: 1 },
   content: { paddingHorizontal: Spacing.lg, gap: Spacing.md },
   dock: {
     position: 'absolute',
@@ -53,7 +66,9 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     paddingHorizontal: Spacing.lg,
-    paddingTop: 8,
+    paddingTop: 10,
     backgroundColor: Colors.bg,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: Colors.hairline,
   },
 });

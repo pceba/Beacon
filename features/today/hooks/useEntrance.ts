@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { FadeIn, FadeInDown, FadeOut, LinearTransition } from 'react-native-reanimated';
+import { Motion } from '../../../constants/motion';
 import { useReduceMotion } from '../../../hooks/useReduceMotion';
 
 // Entrada escalonada de Hoy: solo la primera vez que se pinta con datos en este montaje y
@@ -13,13 +14,14 @@ export const useEntrance = (cached: boolean, ready: boolean) => {
   }, [cascade, ready]);
 
   return useMemo(() => {
-    const short = reduce ? FadeIn.duration(120) : FadeInDown.duration(120);
-    const enter = (index: number) => (cascade && !reduce ? FadeInDown.duration(220).delay(index * 40) : short);
+    const short = reduce ? FadeIn.duration(120) : FadeInDown.duration(150).easing(Motion.easeOut);
+    const enter = (index: number) =>
+      cascade && !reduce ? FadeInDown.duration(Motion.enter).delay(index * 36).easing(Motion.easeOut) : short;
     return {
       reduce,
       enter,
-      exit: reduce ? FadeOut.duration(120) : FadeOut.duration(160),
-      layout: reduce ? undefined : LinearTransition.duration(220),
+      exit: reduce ? FadeOut.duration(120) : FadeOut.duration(Motion.exit),
+      layout: reduce ? undefined : LinearTransition.duration(Motion.enter).easing(Motion.easeOut),
     };
   }, [cascade, reduce]);
 };

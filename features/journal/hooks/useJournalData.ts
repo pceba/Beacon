@@ -13,7 +13,7 @@ export type Segment = 'reflections' | 'notes' | 'feed';
 export type JournalRow =
   | { kind: 'reflection'; id: string; entry: JournalEntry }
   | { kind: 'note'; id: string; note: Note }
-  | { kind: 'feed'; id: string; item: TimelineEntry };
+  | { kind: 'feed'; id: string; item: TimelineEntry; tags?: string[] };
 
 const journalQueries = {
   entries: () =>
@@ -45,6 +45,7 @@ export const useJournalData = (segment: Segment) => {
       [
         ...entries.map((entry) => ({
           sortKey: entry.created_at,
+          tags: entry.tags ?? [],
           item: {
             id: entry.id,
             type: 'journal' as const,
@@ -55,6 +56,7 @@ export const useJournalData = (segment: Segment) => {
         })),
         ...notes.map((note) => ({
           sortKey: note.created_at,
+          tags: undefined,
           item: {
             id: note.id,
             type: 'note' as const,
@@ -65,7 +67,7 @@ export const useJournalData = (segment: Segment) => {
         })),
       ]
         .sort((a, b) => b.sortKey.localeCompare(a.sortKey))
-        .map(({ item }) => ({ kind: 'feed', id: `${item.type}-${item.id}`, item })),
+        .map(({ item, tags }) => ({ kind: 'feed', id: `${item.type}-${item.id}`, item, tags })),
     [entries, notes],
   );
 
@@ -77,6 +79,7 @@ export const useJournalData = (segment: Segment) => {
 
   return {
     rows: segment === 'reflections' ? reflectionRows : segment === 'notes' ? noteRows : feedRows,
+    entries,
     hasEntries: entries.length > 0,
     hasNotes: notes.length > 0,
     loaded: !entriesQuery.isPending && !notesQuery.isPending,

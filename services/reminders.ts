@@ -2,6 +2,10 @@ import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import { getStored, setStored } from '../lib/storage';
 import { openToday } from '../navigation/navigationRef';
+import { keyOf } from '../utils/dates';
+import { parseReminderTime, planReminderSlot, ReminderKey, ReminderProgress } from './reminderPlanner';
+
+export type { ReminderKey, ReminderProgress };
 
 const KEY = 'lifepp_reminders';
 const CHANNEL = 'lifepp';
@@ -29,7 +33,16 @@ const defaultReminders: ReminderSettings = {
   weekly: { enabled: false, time: '19:00' },
 };
 
-const keys = ['water', 'habits', 'tasks', 'weekly'] as const;
+const keys: readonly ReminderKey[] = ['water', 'habits', 'tasks', 'weekly'];
+
+let lastProgress: { dayKey: string; progress: ReminderProgress } | null = null;
+let lastReconciledSignature: string | null = null;
+let queue: Promise<void> = Promise.resolve();
+
+const enqueue = (task: () => Promise<void>) => {
+  queue = queue.then(task, task);
+  return queue;
+};
 
 if (Platform.OS !== 'web') {
   Notifications.setNotificationHandler({
@@ -41,15 +54,6 @@ if (Platform.OS !== 'web') {
     }),
   });
 }
-
-const parseReminderTime = (value: string) => {
-  const match = value.trim().match(/^(\d{1,2}):(\d{2})$/);
-  if (!match) return null;
-  const hour = Number(match[1]);
-  const minute = Number(match[2]);
-  if (hour > 23 || minute > 59) return null;
-  return { hour, minute, label: `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}` };
-};
 
 const normalize = (raw: Partial<ReminderSettings> | null): ReminderSettings => {
   const next = { ...defaultReminders };
@@ -72,6 +76,11 @@ export const getReminders = async (): Promise<ReminderSettings> => {
   }
 };
 
+export const getCachedReminderProgress = (): ReminderProgress | null => {
+  if (!lastProgress) return null;
+  return lastProgress.dayKey === keyOf(new Date()) ? lastProgress.progress : null;
+};
+
 const ensureChannel = async () => {
   if (Platform.OS !== 'android') return;
   await Notifications.setNotificationChannelAsync(CHANNEL, {
@@ -88,25 +97,61 @@ const ensurePermission = async () => {
   return asked.granted;
 };
 
-const scheduleAll = async (settings: ReminderSettings) => {
+const scheduleAll = async (settings: ReminderSettings, progress?: ReminderProgress | null) => {
   if (Platform.OS === 'web') return;
   await ensureChannel();
+  const now = new Date();
   for (const key of keys) {
     const spec = COPY[key];
-    await Notifications.cancelScheduledNotificationAsync(spec.id).catch(() => undefined);
     const slot = settings[key];
-    if (!slot.enabled) continue;
-    const time = parseReminderTime(slot.time);
-    if (!time) continue;
-    await Notifications.scheduleNotificationAsync({
-      identifier: spec.id,
-      content: { title: spec.title, body: 'body' in spec ? spec.body : undefined, data: { screen: 'Today' } },
-      // El resumen semanal suena los domingos (weekday 1 en expo-notifications); el resto, cada día.
-      trigger:
-        key === 'weekly'
-          ? { type: Notifications.SchedulableTriggerInputTypes.WEEKLY, weekday: 1, hour: time.hour, minute: time.minute, channelId: CHANNEL }
-          : { type: Notifications.SchedulableTriggerInputTypes.DAILY, hour: time.hour, minute: time.minute, channelId: CHANNEL },
+    const plan = planReminderSlot({
+      key,
+      baseId: spec.id,
+      enabled: slot.enabled,
+      time: slot.time,
+      progress,
+      now,
     });
+    for (const id of plan.cancelIds) {
+      await Notifications.cancelScheduledNotificationAsync(id).catch(() => undefined);
+    }
+    for (const item of plan.schedule) {
+      const content = { title: spec.title, body: 'body' in spec ? spec.body : undefined, data: { screen: 'Today' } };
+      if (item.kind === 'weekly') {
+        await Notifications.scheduleNotificationAsync({
+          identifier: item.id,
+          content,
+          trigger: {
+            type: Notifications.SchedulableTriggerInputTypes.WEEKLY,
+            weekday: item.weekday,
+            hour: item.hour,
+            minute: item.minute,
+            channelId: CHANNEL,
+          },
+        });
+      } else if (item.kind === 'daily') {
+        await Notifications.scheduleNotificationAsync({
+          identifier: item.id,
+          content,
+          trigger: {
+            type: Notifications.SchedulableTriggerInputTypes.DAILY,
+            hour: item.hour,
+            minute: item.minute,
+            channelId: CHANNEL,
+          },
+        });
+      } else {
+        await Notifications.scheduleNotificationAsync({
+          identifier: item.id,
+          content,
+          trigger: {
+            type: Notifications.SchedulableTriggerInputTypes.DATE,
+            date: item.date,
+            channelId: CHANNEL,
+          },
+        });
+      }
+    }
   }
 };
 
@@ -117,7 +162,9 @@ export const applyReminders = async (settings: ReminderSettings) => {
     if (!granted) return null;
   }
   await setStored(KEY, JSON.stringify(normalized));
-  await scheduleAll(normalized);
+  lastReconciledSignature = null;
+  const progress = getCachedReminderProgress();
+  await enqueue(() => scheduleAll(normalized, progress));
   return normalized;
 };
 
@@ -127,7 +174,30 @@ export const syncReminders = async () => {
   if (!Object.values(settings).some((slot) => slot.enabled)) return;
   const current = await Notifications.getPermissionsAsync();
   if (!current.granted) return;
-  await scheduleAll(settings);
+  await enqueue(() => scheduleAll(settings, getCachedReminderProgress()));
+};
+
+// Reconcilia los avisos con el progreso real de hoy: si ya cumpliste agua, hábitos o tareas
+// antes de la hora del recordatorio, se omite hoy y se mantiene para los días siguientes.
+export const reconcileReminders = (dayKey: string, progress: ReminderProgress) => {
+  lastProgress = { dayKey, progress };
+  if (Platform.OS === 'web') return;
+  const signature = `${dayKey}|${progress.waterDone ? 1 : 0}|${progress.habitsDone ? 1 : 0}|${progress.tasksDone ? 1 : 0}`;
+  if (signature === lastReconciledSignature) return;
+  lastReconciledSignature = signature;
+
+  void enqueue(async () => {
+    try {
+      const settings = await getReminders();
+      if (!settings.water.enabled && !settings.habits.enabled && !settings.tasks.enabled) return;
+      const current = await Notifications.getPermissionsAsync();
+      if (!current.granted) return;
+      await scheduleAll(settings, progress);
+    } catch (error) {
+      lastReconciledSignature = null;
+      console.error(error);
+    }
+  });
 };
 
 const goToToday = () => {

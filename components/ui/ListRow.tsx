@@ -3,7 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { ChevronRight } from 'lucide-react-native';
 import { Colors } from '../../constants/colors';
 import { Radius, Spacing } from '../../constants/spacing';
-import { Type } from '../../constants/typography';
+import { Type, tabular } from '../../constants/typography';
 import { PressableScale } from '../PressableScale';
 
 type Props = {
@@ -23,7 +23,7 @@ export const ListRow = ({ title, value, icon: Icon, iconColor = Colors.accent, i
     <>
       {Icon ? (
         <View style={[styles.icon, { backgroundColor: iconSoft }]}>
-          <Icon size={18} color={iconColor} />
+          <Icon size={17} color={iconColor} />
         </View>
       ) : null}
       <Text numberOfLines={1} style={styles.title}>
@@ -34,7 +34,7 @@ export const ListRow = ({ title, value, icon: Icon, iconColor = Colors.accent, i
           {value}
         </Text>
       ) : null}
-      {chevron ? <ChevronRight color={Colors.text4} size={18} /> : null}
+      {chevron ? <ChevronRight color={Colors.text4} size={17} /> : null}
     </>
   );
 
@@ -57,7 +57,15 @@ const styles = StyleSheet.create({
     borderBottomColor: Colors.line,
   },
   last: { borderBottomWidth: 0 },
-  icon: { width: 32, height: 32, borderRadius: Radius.sm, alignItems: 'center', justifyContent: 'center' },
-  title: { ...Type.body, color: Colors.ink, flex: 1 },
-  value: { ...Type.body, color: Colors.text3 },
+  icon: {
+    width: 34,
+    height: 34,
+    borderRadius: Radius.sm,
+    borderWidth: 1,
+    borderColor: Colors.hairline,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  title: { ...Type.bodyStrong, fontSize: 15.5, color: Colors.ink, flex: 1 },
+  value: { ...Type.body, ...tabular, fontSize: 15, color: Colors.text3 },
 });

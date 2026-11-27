@@ -10,6 +10,7 @@ import { formatFlexible, formatNumber } from '../../utils/format';
 import { shortDay, weekdayName } from '../../utils/labels';
 import { moodScale } from '../../utils/mood';
 import { buildKpis } from './buildKpis';
+import { buildPatterns } from './buildPatterns';
 import { chunks, DAY, Day, hoursBetween, mean, Period, periodDays, periodPhrase, rangeLabel, signed, Snapshot, spanOf, valuesOf } from './insightsMath';
 
 export type InsightsInput = {
@@ -174,6 +175,17 @@ export const buildInsights = (input: InsightsInput): Snapshot => {
   const habits = habitRowsOf(input.habits, input.habitLogs, current);
   const possible = habits.length * current.length;
   const habitHits = habits.reduce((sum, row) => sum + row.cells.filter((cell) => cell.on).length, 0);
+  const workoutDays = new Set(input.workouts.filter((row) => row.completed).map((row) => dayOf(row.started_at)));
+  const patterns = buildPatterns({
+    days: current,
+    sleepMap,
+    sleepGoalHours: prefs.sleepHours,
+    waterMap: maps.water,
+    waterGoalMl: prefs.waterMl,
+    moodMap,
+    workoutDays,
+    habitRows: habits,
+  });
 
   return {
     period,
@@ -189,5 +201,6 @@ export const buildInsights = (input: InsightsInput): Snapshot => {
     habits,
     ...weightOf(input.metrics, startKey, endKey),
     ...trainingOf(period, current, input.workouts),
+    patterns,
   };
 };
