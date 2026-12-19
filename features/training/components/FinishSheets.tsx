@@ -103,7 +103,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: 'rgba(110, 231, 183, 0.30)',
   },
-  celebrateText: { ...Type.caption, fontSize: 12, color: '#A7F3D0', fontFamily: 'Outfit_600SemiBold' },
+  celebrateText: { ...Type.caption, fontSize: 12, color: '#A7F3D0', fontFamily: 'Inter_600SemiBold' },
   heroTitle: { ...Type.headline, fontSize: 23, lineHeight: 28, letterSpacing: -0.5, color: Colors.heroText },
   buttons: { gap: Spacing.sm, marginTop: Spacing.xs },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
@@ -127,5 +127,5 @@ const styles = StyleSheet.create({
   statValueHighlight: { color: '#FFD4C2' },
   prs: { gap: 6, paddingTop: 2 },
   prRow: { flexDirection: 'row', alignItems: 'center', gap: 7 },
-  pr: { ...Type.caption, fontSize: 13, ...tabular, color: '#FFD4C2', fontFamily: 'Outfit_600SemiBold', flex: 1 },
+  pr: { ...Type.caption, fontSize: 13, ...tabular, color: '#FFD4C2', fontFamily: 'Inter_600SemiBold', flex: 1 },
 });

@@ -2,8 +2,8 @@
 // La semana va de lunes a domingo. El domingo se resume la semana en curso (hoy incluido);
 // el lunes, la que acaba de terminar.
 
-import { addDays, format, subDays } from 'date-fns';
 import { Habit, HabitLog, MoodLog, SleepLog, WaterLog, Workout } from '../types/database';
+import { addDays, keyOf } from './dates';
 import { habitStreak } from './streak';
 
 export type WeeklyInput = {
@@ -38,7 +38,7 @@ export type WeeklySummary = {
   hasData: boolean;
 };
 
-const key = (date: Date) => format(date, 'yyyy-MM-dd');
+const key = keyOf;
 const mean = (values: number[]) => (values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null);
 const metric = (value: number | null, previous: number | null): Metric => ({
   value,
@@ -49,9 +49,8 @@ const metric = (value: number | null, previous: number | null): Metric => ({
 // Lunes de la semana a resumir, o null si hoy no toca enseñarlo (solo domingo y lunes).
 export const summaryWeekStart = (today: Date): Date | null => {
   const day = today.getDay(); // 0 domingo, 1 lunes
-  const midnight = new Date(today.getFullYear(), today.getMonth(), today.getDate());
-  if (day === 0) return subDays(midnight, 6);
-  if (day === 1) return subDays(midnight, 7);
+  if (day === 0) return addDays(today, -6);
+  if (day === 1) return addDays(today, -7);
   return null;
 };
 
@@ -136,7 +135,7 @@ const buildHeadline = (summary: Omit<WeeklySummary, 'headline'>, sleepGoalHours:
 export const weeklySummary = (input: WeeklyInput): WeeklySummary | null => {
   const start = summaryWeekStart(input.today);
   if (!start) return null;
-  const previousStart = subDays(start, 7);
+  const previousStart = addDays(start, -7);
   const sleepMap = sleepByWakeDay(input.sleeps);
   const now = periodStats(input, start, sleepMap);
   const before = periodStats(input, previousStart, sleepMap);

@@ -6,6 +6,7 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Colors } from '../../constants/colors';
 import { Spacing, tabClearance } from '../../constants/spacing';
+import { useRefresh } from '../../hooks/useRefresh';
 import { getStored, setStored } from '../../lib/storage';
 import { Habit, Task } from '../../types/database';
 import { MainTabParamList, RootStackParamList } from '../../types/navigation';
@@ -34,7 +35,7 @@ export const TodayScreen = () => {
   const data = useTodayData();
   const { todayKey, sleepId, refetchAll } = data;
   const motion = useEntrance(data.cached, data.ready);
-  const [refreshing, setRefreshing] = useState(false);
+  const { refreshing, onRefresh } = useRefresh(refetchAll);
   const [welcomeOpen, setWelcomeOpen] = useState(false);
   const checkedWelcome = useRef(false);
 
@@ -78,12 +79,6 @@ export const TodayScreen = () => {
   const runMove = actions.toggleMove;
   const toggleMove = useCallback(() => void runMove(), [runMove]);
 
-  const onRefresh = useCallback(async () => {
-    setRefreshing(true);
-    await refetchAll();
-    setRefreshing(false);
-  }, [refetchAll]);
-
   const contentStyle = useMemo(
     () => [styles.content, { paddingTop: insets.top + Spacing.lg, paddingBottom: tabClearance(insets.bottom) + 24 }],
     [insets.bottom, insets.top],
@@ -97,7 +92,7 @@ export const TodayScreen = () => {
     <ScrollView
       style={styles.screen}
       contentContainerStyle={contentStyle}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void onRefresh()} tintColor={Colors.ink} />}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={Colors.ink} />}
     >
       <TodayHeader
         todayKey={todayKey}

@@ -1,8 +1,9 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useMemo } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, Text } from 'react-native';
 import { Colors } from '../../../constants/colors';
 import { Spacing, tabClearance } from '../../../constants/spacing';
 import { Type } from '../../../constants/typography';
+import { useRefresh } from '../../../hooks/useRefresh';
 import { Task } from '../../../types/database';
 import { fromKey } from '../../../utils/dates';
 import { formatNumber } from '../../../utils/format';
@@ -29,25 +30,16 @@ type Props = {
 
 // Lista: el Plan v1.2 tal cual (tira semanal, agenda y tareas del día).
 export const ListView = ({ selected, today, buckets, openTasks, actions, onSelect, onShiftWeek, onEvent, onEditTask, onRefresh }: Props) => {
-  const [refreshing, setRefreshing] = useState(false);
+  const { refreshing, onRefresh: refresh } = useRefresh(onRefresh);
   const bucket = buckets.get(selected);
   const tasks = useMemo(() => tasksForDay(bucket?.tasks, openTasks, selected, today), [bucket, openTasks, selected, today]);
   const date = fromKey(selected);
-
-  const refresh = useCallback(async () => {
-    setRefreshing(true);
-    try {
-      await onRefresh();
-    } finally {
-      setRefreshing(false);
-    }
-  }, [onRefresh]);
 
   return (
     <ScrollView
       contentContainerStyle={styles.content}
       keyboardShouldPersistTaps="handled"
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} tintColor={Colors.ink} />}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={Colors.ink} />}
     >
       <WeekStrip selected={selected} today={today} buckets={buckets} onSelect={onSelect} onShift={onShiftWeek} />
       <Text style={styles.section}>

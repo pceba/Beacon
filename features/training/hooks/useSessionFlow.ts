@@ -15,15 +15,12 @@ type Options = {
   stateRef: MutableRefObject<SessionState>;
   history: LoggedExercise[];
   live: boolean;
-  startRest: () => void;
-  stopRest: () => void;
-  toggleRest: () => void;
   close: () => void;
   saveAsRoutine: () => void;
 };
 
 // Menús, selector y «Terminar» de la sesión. Las hojas se pintan en SessionSheets.
-export const useSessionFlow = ({ actions, stateRef, history, live, startRest, stopRest, toggleRest, close, saveAsRoutine }: Options) => {
+export const useSessionFlow = ({ actions, stateRef, history, live, close, saveAsRoutine }: Options) => {
   const { state, stateRef: flowRef, send } = useMachine(sessionFlowMachine);
   const celebrated = useRef(new Set<string>());
   const historyRef = useRef(history);
@@ -47,9 +44,25 @@ export const useSessionFlow = ({ actions, stateRef, history, live, startRest, st
       } else {
         light();
       }
-      if (liveRef.current) startRest();
     },
-    [actions, startRest, stateRef],
+    [actions, stateRef],
+  );
+
+  const onApplyTarget = useCallback(
+    (exerciseId: string, weight: string, reps: string) => {
+      const exercise = stateRef.current.exercises.find((item) => item.id === exerciseId);
+      if (!exercise) return;
+      const pending = exercise.sets.filter((set) => !set.completed);
+      if (pending.length === 0) return;
+      selection();
+      pending.forEach((set) => {
+        if (weight) actions.editSet(exerciseId, set.id, 'weight', weight);
+        if (reps) actions.editSet(exerciseId, set.id, 'reps', reps);
+        actions.flushSet(exerciseId, set.id);
+      });
+      toast.show({ message: 'Objetivo aplicado a series pendientes' });
+    },
+    [actions, stateRef],
   );
 
   const handlers = useMemo<ExerciseHandlers>(
@@ -65,8 +78,9 @@ export const useSessionFlow = ({ actions, stateRef, history, live, startRest, st
       onMenu: (exerciseId, setId) => send({ type: 'OPEN_SET_MENU', exerciseId, setId }),
       onAddSet: actions.addSet,
       onExerciseMenu: (exerciseId) => send({ type: 'OPEN_EXERCISE_MENU', exerciseId }),
+      onApplyTarget,
     }),
-    [actions, onToggle, send],
+    [actions, onApplyTarget, onToggle, send],
   );
 
   const onPick = useCallback(
@@ -90,7 +104,6 @@ export const useSessionFlow = ({ actions, stateRef, history, live, startRest, st
       send({ type: 'START_FINISH' });
       try {
         await actions.finish(doneIds, dropIds);
-        stopRest();
         const session = stateRef.current;
         const summary = summarizeSession(session.exercises, historyRef.current, session.workout?.durationMinutes ?? 1);
         send({ type: 'FINISH_OK', summary });
@@ -100,7 +113,7 @@ export const useSessionFlow = ({ actions, stateRef, history, live, startRest, st
         toast.show({ message: 'No se ha podido terminar el entreno. Inténtalo otra vez.', kind: 'error' });
       }
     },
-    [actions, flowRef, send, stateRef, stopRest],
+    [actions, flowRef, send, stateRef],
   );
 
   // Las series vacías se descartan sin preguntar; si no queda ninguna hecha, se ofrece descartar.
@@ -146,7 +159,6 @@ export const useSessionFlow = ({ actions, stateRef, history, live, startRest, st
     if (current.phase !== 'confirmDiscard' && current.phase !== 'confirmEmpty') return;
     send({ type: 'START_DISCARD' });
     try {
-      stopRest();
       await actions.discard();
       toast.show({ message: liveRef.current ? 'Entreno descartado' : 'Entreno eliminado' });
       close();
@@ -156,20 +168,17 @@ export const useSessionFlow = ({ actions, stateRef, history, live, startRest, st
     } finally {
       send({ type: 'DISCARD_DONE' });
     }
-  }, [actions, close, flowRef, send, stopRest]);
+  }, [actions, close, flowRef, send]);
 
   const onWorkoutMenu = useCallback(
     (key: string) => {
       if (key === 'meta') send({ type: 'OPEN_WORKOUT_META' });
-      else if (key === 'rest') {
-        send({ type: 'CLOSE_SHEET' });
-        toggleRest();
-      } else if (key === 'later') {
+      else if (key === 'later') {
         send({ type: 'CLOSE_SHEET' });
         close();
       } else if (key === 'discard') send({ type: 'OPEN_CONFIRM_DISCARD' });
     },
-    [close, send, toggleRest],
+    [close, send],
   );
 
   const onExerciseMenu = useCallback(

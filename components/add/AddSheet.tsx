@@ -1,8 +1,9 @@
 import React, { memo, useSyncExternalStore } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { BookOpen, Calendar, ChevronRight, Droplets, Dumbbell, Moon, PenLine, Repeat, Scale, SquareCheck, Utensils, X } from 'lucide-react-native';
+import { Calendar, ChevronRight, Droplets, Dumbbell, FolderKanban, Moon, PenLine, Repeat, Scale, Sparkles, SquareCheck, Utensils, X } from 'lucide-react-native';
+import { openGeminiSheet } from '../../features/ai/GeminiSheet';
 import { Colors } from '../../constants/colors';
-import { Radius, Spacing } from '../../constants/spacing';
+import { Radius } from '../../constants/spacing';
 import { Type, tabular } from '../../constants/typography';
 import { light } from '../../lib/haptics';
 import { invalidateTables } from '../../lib/query';
@@ -73,8 +74,16 @@ const secondaryActions = [
     icon: Calendar,
     open: () => navigationRef.navigate('MainTabs', { screen: 'Plan', params: { screen: 'EventDetailScreen' } }),
   },
+  {
+    label: 'Entrada',
+    icon: FolderKanban,
+    open: () =>
+      navigationRef.navigate('MainTabs', {
+        screen: 'Projects',
+        params: { screen: 'ProjectDocScreen', params: { projectId: null, kind: 'intake' } },
+      }),
+  },
   { label: 'Nota', icon: PenLine, open: () => navigationRef.navigate('AddNoteModal') },
-  { label: 'Reflexión', icon: BookOpen, open: () => navigationRef.navigate('AddReflectionModal') },
 ] as const;
 
 const WATER = [250, 500, 1000] as const;
@@ -121,24 +130,39 @@ const AddSheetContent = memo(() => (
         </View>
         <Text style={styles.title}>Añadir</Text>
       </View>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Cerrar"
-        hitSlop={6}
-        onPress={closeAddSheet}
-        style={({ pressed }) => [styles.close, pressed ? styles.pressed : null]}
-      >
-        <X color={Colors.heroMuted} size={17} strokeWidth={2.2} />
-      </Pressable>
+      <View style={styles.headActions}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Abrir asistente Gemini"
+          onPress={() => {
+            light();
+            closeAddSheet();
+            openGeminiSheet();
+          }}
+          style={({ pressed }) => [styles.aiBtn, pressed ? styles.pressed : null]}
+        >
+          <Sparkles color={Colors.heroBg} size={13} strokeWidth={2.4} />
+          <Text maxFontSizeMultiplier={1.2} style={styles.aiBtnText}>Gemini</Text>
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Cerrar"
+          hitSlop={6}
+          onPress={closeAddSheet}
+          style={({ pressed }) => [styles.close, pressed ? styles.pressed : null]}
+        >
+          <X color={Colors.heroMuted} size={17} strokeWidth={2.2} />
+        </Pressable>
+      </View>
     </View>
 
     {/* Cápsula unificada de hidratación rápida */}
     <View style={styles.waterBar}>
       <View style={styles.waterLead}>
         <View style={styles.waterIcon}>
-          <Droplets color="#93B4FF" size={14} strokeWidth={2.3} />
+          <Droplets color={Colors.accentHero} size={14} strokeWidth={2.3} />
         </View>
-        <Text style={styles.waterLabel}>Agua</Text>
+        <Text maxFontSizeMultiplier={1.2} style={styles.waterLabel}>Agua</Text>
       </View>
       <View style={styles.waterPills}>
         {WATER.map((ml) => (
@@ -149,7 +173,7 @@ const AddSheetContent = memo(() => (
             onPress={() => void quickWater(ml)}
             style={({ pressed }) => [styles.waterPill, pressed ? styles.pressed : null]}
           >
-            <Text style={styles.waterPillText}>+{ml === 1000 ? '1 L' : ml}</Text>
+            <Text maxFontSizeMultiplier={1.2} style={styles.waterPillText}>+{ml === 1000 ? '1 L' : ml}</Text>
           </Pressable>
         ))}
       </View>
@@ -176,13 +200,13 @@ const AddSheetContent = memo(() => (
           >
             <View style={styles.cellTop}>
               <View style={styles.cellIcon}>
-                <Icon color="#93B4FF" size={16} strokeWidth={2.2} />
+                <Icon color={Colors.accentHero} size={16} strokeWidth={2.2} />
               </View>
               <ChevronRight color={Colors.heroSubtle} size={14} strokeWidth={2.2} />
             </View>
             <View style={styles.cellCopy}>
-              <Text style={styles.cellTitle}>{tile.label}</Text>
-              <Text numberOfLines={1} style={styles.cellSub}>
+              <Text maxFontSizeMultiplier={1.2} style={styles.cellTitle}>{tile.label}</Text>
+              <Text numberOfLines={1} maxFontSizeMultiplier={1.2} style={styles.cellSub}>
                 {tile.sub}
               </Text>
             </View>
@@ -191,9 +215,9 @@ const AddSheetContent = memo(() => (
       })}
     </View>
 
-    {/* Acciones secundarias de Plan y Diario */}
+    {/* Acciones secundarias de Plan y Proyectos */}
     <View style={styles.secondaryBlock}>
-      <Text style={styles.sectionKicker}>PLAN Y DIARIO</Text>
+      <Text style={styles.sectionKicker}>PLAN Y PROYECTOS</Text>
       <View style={styles.secondaryGrid}>
         {secondaryActions.map((item) => {
           const Icon = item.icon;
@@ -206,7 +230,7 @@ const AddSheetContent = memo(() => (
               style={({ pressed }) => [styles.pillBtn, pressed ? styles.pressed : null]}
             >
               <Icon color={Colors.heroMuted} size={15} strokeWidth={2.1} />
-              <Text style={styles.pillBtnText}>{item.label}</Text>
+              <Text maxFontSizeMultiplier={1.2} style={styles.pillBtnText}>{item.label}</Text>
             </Pressable>
           );
         })}
@@ -233,6 +257,17 @@ const styles = StyleSheet.create({
   brandRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   kicker: { ...Type.label, fontSize: 10, color: Colors.heroSubtle, letterSpacing: 1 },
   title: { ...Type.headline, fontSize: 25, lineHeight: 30, letterSpacing: -0.5, color: Colors.heroText },
+  headActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  aiBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    minHeight: 34,
+    paddingHorizontal: 12,
+    borderRadius: Radius.pill,
+    backgroundColor: Colors.surface,
+  },
+  aiBtnText: { ...Type.caption, fontSize: 12.5, color: Colors.heroBg, fontFamily: 'Inter_600SemiBold' },
   close: {
     width: 36,
     height: 36,
@@ -276,7 +311,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  waterPillText: { ...Type.caption, ...tabular, fontSize: 12.5, color: Colors.heroText, fontFamily: 'Outfit_600SemiBold' },
+  waterPillText: { ...Type.caption, ...tabular, fontSize: 12.5, color: Colors.heroText, fontFamily: 'Inter_600SemiBold' },
   board: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -317,8 +352,10 @@ const styles = StyleSheet.create({
   sectionKicker: { ...Type.label, fontSize: 10, color: Colors.heroSubtle, letterSpacing: 1, paddingLeft: 2 },
   secondaryGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   pillBtn: {
+    flexGrow: 1,
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
     gap: 7,
     minHeight: 40,
     paddingHorizontal: 13,
@@ -327,6 +364,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Colors.heroBorder,
   },
-  pillBtnText: { ...Type.caption, fontSize: 13, color: Colors.heroText, fontFamily: 'Outfit_600SemiBold' },
+  pillBtnText: { ...Type.caption, fontSize: 13, color: Colors.heroText, fontFamily: 'Inter_600SemiBold' },
   pressed: { opacity: 0.72, transform: [{ scale: 0.96 }] },
 });

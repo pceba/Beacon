@@ -21,7 +21,13 @@ export type ConnectorEvent =
   | { type: 'REVOKE_OK' }
   | { type: 'REVOKE_ERR' };
 
-export type SettingsSheet = 'none' | 'emailLink' | 'confirmNewLink' | 'confirmDisconnect';
+export type SettingsSheet =
+  | 'none'
+  | 'emailLink'
+  | 'confirmNewLink'
+  | 'confirmDisconnect'
+  | 'confirmRestore'
+  | 'confirmSeedDemo';
 
 export const initialConnectorState = (): ConnectorState => ({ phase: 'loading' });
 

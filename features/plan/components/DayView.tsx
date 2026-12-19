@@ -1,10 +1,11 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useMemo } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { ChevronLeft, ChevronRight } from 'lucide-react-native';
 import { Card } from '../../../components/ui/Card';
 import { Colors } from '../../../constants/colors';
 import { cardShadow, Spacing, tabClearance } from '../../../constants/spacing';
 import { Type } from '../../../constants/typography';
+import { useRefresh } from '../../../hooks/useRefresh';
 import { Task } from '../../../types/database';
 import { fromKey } from '../../../utils/dates';
 import { formatNumber } from '../../../utils/format';
@@ -30,34 +31,27 @@ type Props = {
   onRefresh: () => Promise<unknown>;
 };
 
+const NO_EVENTS: DayBucket['events'] = [];
+
 // Día: franja de todo el día, horas con eventos ±1 h y la tarjeta de tareas de siempre.
 export const DayView = ({ selected, buckets, openTasks, actions, onShiftDay, onSlot, onEvent, onEditTask, onRefresh }: Props) => {
-  const [refreshing, setRefreshing] = useState(false);
+  const { refreshing, onRefresh: refresh } = useRefresh(onRefresh);
   const now = useNow();
   const swipe = useSwipe(onShiftDay);
   const bucket = buckets.get(selected);
   const isToday = selected === now.day;
   const date = fromKey(selected);
 
-  const placed = useMemo(() => layoutDay(bucket?.events ?? []), [bucket]);
+  const placed = useMemo(() => layoutDay(bucket?.events ?? NO_EVENTS), [bucket]);
   const hours = useMemo(() => visibleHours(placed, isToday ? now.minutes : undefined), [placed, isToday, now.minutes]);
   const hasLane = useMemo(() => allDayLane(bucket).items.length > 0, [bucket]);
   const tasks = useMemo(() => tasksForDay(bucket?.tasks, openTasks, selected, now.day), [bucket, openTasks, selected, now.day]);
-
-  const refresh = useCallback(async () => {
-    setRefreshing(true);
-    try {
-      await onRefresh();
-    } finally {
-      setRefreshing(false);
-    }
-  }, [onRefresh]);
 
   return (
     <ScrollView
       contentContainerStyle={styles.content}
       keyboardShouldPersistTaps="handled"
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} tintColor={Colors.ink} />}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={Colors.ink} />}
     >
       <View {...swipe} style={styles.swipeArea}>
         <View style={styles.head}>

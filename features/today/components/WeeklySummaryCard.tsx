@@ -117,8 +117,8 @@ const styles = StyleSheet.create({
   statName: { ...Type.caption, fontSize: 12, color: Colors.text2 },
   statValue: { ...Type.headline, fontSize: 22, lineHeight: 26, ...tabular, color: Colors.ink },
   delta: { ...Type.caption, fontSize: 11.5, ...tabular, color: Colors.text3 },
-  up: { color: Colors.success, fontFamily: 'Outfit_600SemiBold' },
-  down: { color: Colors.danger, fontFamily: 'Outfit_600SemiBold' },
+  up: { color: Colors.success, fontFamily: 'Inter_600SemiBold' },
+  down: { color: Colors.danger, fontFamily: 'Inter_600SemiBold' },
   streakBox: {
     flexDirection: 'row',
     alignItems: 'center',

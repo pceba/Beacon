@@ -258,7 +258,7 @@ const styles = StyleSheet.create({
   },
   stepLabel: { ...Type.label, ...tabular, fontSize: 10, color: Colors.heroMuted, letterSpacing: 0.9 },
   skipBtn: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: Radius.pill },
-  skipText: { ...Type.caption, fontSize: 12.5, color: Colors.heroSubtle, fontFamily: 'Outfit_600SemiBold' },
+  skipText: { ...Type.caption, fontSize: 12.5, color: Colors.heroSubtle, fontFamily: 'Inter_600SemiBold' },
   heroTitle: { ...Type.headline, fontSize: 23, lineHeight: 28, letterSpacing: -0.4, color: Colors.heroText, marginTop: 2 },
   heroSub: { ...Type.caption, fontSize: 13.5, lineHeight: 19, color: Colors.heroMuted },
   progressRow: { flexDirection: 'row', gap: 6, marginTop: 6 },
@@ -299,7 +299,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     flexShrink: 0,
   },
-  habitName: { ...Type.caption, fontSize: 13, color: Colors.text2, fontFamily: 'Outfit_600SemiBold', flex: 1 },
+  habitName: { ...Type.caption, fontSize: 13, color: Colors.text2, fontFamily: 'Inter_600SemiBold', flex: 1 },
   habitNameOn: { color: Colors.ink },
   footer: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, marginTop: Spacing.xs },
   backBtn: {

@@ -19,6 +19,7 @@ import { ScreenBar } from '../components/ScreenBar';
 import { weekdayDayMonth } from '../labels';
 import { trainingQueries } from '../trainingQueries';
 
+const NO_ITEMS: HistoryItem[] = [];
 const keyOf = (item: HistoryItem) => item.id;
 const layout = (_data: ArrayLike<HistoryItem> | null | undefined, index: number) => ({ length: HISTORY_ROW_HEIGHT, offset: HISTORY_ROW_HEIGHT * index, index });
 
@@ -41,7 +42,7 @@ export const WorkoutHistoryScreen = () => {
   const navigation = useNavigation<NavigationProp<LogStackParamList>>();
   const insets = useSafeAreaInsets();
   const query = useInfiniteQuery(trainingQueries.history());
-  const items = useMemo(() => query.data?.pages.flatMap((page) => page.items) ?? [], [query.data]);
+  const items = useMemo(() => query.data?.pages.flatMap((page) => page.items) ?? NO_ITEMS, [query.data]);
 
   useEffect(() => {
     if (query.isError) toast.show({ message: 'No se ha podido cargar el historial.', kind: 'error' });

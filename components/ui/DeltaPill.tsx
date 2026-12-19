@@ -1,11 +1,11 @@
-import React from 'react';
+import React, { memo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Colors } from '../../constants/colors';
 import { Type, tabular } from '../../constants/typography';
 
 type Props = { delta: number; label: string };
 
-export const DeltaPill = ({ delta, label }: Props) => {
+export const DeltaPill = memo(({ delta, label }: Props) => {
   const tone = delta > 0 ? 'up' : delta < 0 ? 'down' : 'flat';
   const sign = delta > 0 ? '+' : '';
   return (
@@ -16,7 +16,7 @@ export const DeltaPill = ({ delta, label }: Props) => {
       </Text>
     </View>
   );
-};
+});
 
 const styles = StyleSheet.create({
   pill: { alignSelf: 'flex-start', borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3 },

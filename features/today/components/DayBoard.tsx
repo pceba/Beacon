@@ -75,22 +75,22 @@ const WaterCell = memo(({ value, goal, onAdd }: { value: number; goal: number; o
       accessibilityHint="Toca para sumar 250 ml. Mantén pulsado para restar."
       onPress={add}
       onLongPress={subtract}
-      style={({ pressed }) => [styles.cell, pressed ? styles.cellPressed : null]}
+      style={({ pressed }) => [styles.cell, met ? styles.cellMet : null, pressed ? styles.cellPressed : null]}
     >
-      <CellLabel name="Agua" color={Colors.water} soft={Colors.waterSoft} icon={Droplets}>
+      <CellLabel name="Agua" color={Colors.water} soft={Colors.waterSoft} icon={Droplets} met={met}>
         <Animated.View style={[styles.pill, pillStyle]}>
-          <Text style={styles.pillText}>+250</Text>
+          <Text maxFontSizeMultiplier={1.25} style={styles.pillText}>+250</Text>
         </Animated.View>
       </CellLabel>
       <View style={styles.valueBlock}>
         <View style={styles.valueRow}>
           <AnimatedNumber value={value} kind="water" style={styles.figure} />
         </View>
-        <Text numberOfLines={1} style={[styles.caption, met ? styles.captionMet : null]}>
+        <Text numberOfLines={1} maxFontSizeMultiplier={1.25} style={[styles.caption, met ? styles.captionMet : null]}>
           {met ? `Meta ${formatWater(goal)} cumplida` : `Meta ${formatWater(goal)}`}
         </Text>
       </View>
-      <Track percent={percent(value, goal)} color={Colors.water} trackColor={Colors.waterSoft} />
+      <Track percent={percent(value, goal)} color={met ? Colors.success : Colors.water} trackColor={met ? Colors.successSoft : Colors.waterSoft} />
     </Pressable>
   );
 });
@@ -102,32 +102,32 @@ const SleepCell = memo(({ hours, goal, onPress }: { hours: number; goal: number;
       accessibilityRole="button"
       accessibilityLabel="Sueño"
       onPress={onPress}
-      style={({ pressed }) => [styles.cell, styles.cellEdge, pressed ? styles.cellPressed : null]}
+      style={({ pressed }) => [styles.cell, styles.cellEdge, met ? styles.cellMet : null, pressed ? styles.cellPressed : null]}
     >
-      <CellLabel name="Sueño" color={Colors.sleep} soft={Colors.sleepSoft} icon={Moon} />
+      <CellLabel name="Sueño" color={Colors.sleep} soft={Colors.sleepSoft} icon={Moon} met={met} />
       {hours > 0 ? (
         <View style={styles.valueBlock}>
           <View style={styles.valueLine}>
             <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} maxFontSizeMultiplier={1.3} style={styles.figure}>
               {formatFlexible(hours, 1)}
             </Text>
-            <Text numberOfLines={1} style={styles.unit}>
+            <Text numberOfLines={1} maxFontSizeMultiplier={1.25} style={styles.unit}>
               h
             </Text>
           </View>
-          <Text numberOfLines={1} style={[styles.caption, met ? styles.captionMet : null]}>
+          <Text numberOfLines={1} maxFontSizeMultiplier={1.25} style={[styles.caption, met ? styles.captionMet : null]}>
             {met ? 'Descanso cumplido' : `Meta ${formatHours(goal)}`}
           </Text>
         </View>
       ) : (
         <View style={styles.copy}>
-          <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={styles.stateTitle}>
+          <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} maxFontSizeMultiplier={1.25} style={styles.stateTitle}>
             Sin registrar
           </Text>
-          <Text style={styles.caption}>Toca para añadir</Text>
+          <Text numberOfLines={1} maxFontSizeMultiplier={1.25} style={styles.caption}>Toca para añadir</Text>
         </View>
       )}
-      <Track percent={percent(hours, goal)} color={met ? Colors.sleep : Colors.sleepLow} trackColor={Colors.sleepSoft} />
+      <Track percent={percent(hours, goal)} color={met ? Colors.success : Colors.sleepLow} trackColor={met ? Colors.successSoft : Colors.sleepSoft} />
     </Pressable>
   );
 });
@@ -137,21 +137,23 @@ const MoveCell = memo(({ done, onPress, onTrain }: { done: boolean; onPress: () 
     accessibilityRole="button"
     accessibilityLabel={done ? 'Movimiento hecho' : 'Marcar movimiento'}
     onPress={onPress}
-    style={({ pressed }) => [styles.cell, styles.cellBottom, pressed ? styles.cellPressed : null]}
+    style={({ pressed }) => [styles.cell, styles.cellBottom, done ? styles.cellMet : null, pressed ? styles.cellPressed : null]}
   >
-    <CellLabel name="Activo" color={Colors.workout} soft={Colors.workoutSoft} icon={Flame}>
+    <CellLabel name="Activo" color={Colors.workout} soft={Colors.workoutSoft} icon={Flame} met={done}>
       <Pressable accessibilityRole="button" accessibilityLabel="Empezar entreno" hitSlop={PILL_SLOP} onPress={onTrain} style={[styles.pill, styles.pillWorkout]}>
         <Dumbbell color={Colors.workout} size={11} strokeWidth={2.4} />
-        <Text style={[styles.pillText, styles.pillWorkoutText]}>Entreno</Text>
+        <Text maxFontSizeMultiplier={1.2} style={[styles.pillText, styles.pillWorkoutText]}>Entreno</Text>
       </Pressable>
     </CellLabel>
     <View style={styles.copy}>
-      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={[styles.stateTitle, done ? styles.stateTitleDone : null]}>
+      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} maxFontSizeMultiplier={1.25} style={[styles.stateTitle, done ? styles.stateTitleDone : null]}>
         {done ? 'Hecho' : 'Sin marcar'}
       </Text>
-      <Text style={styles.caption}>{done ? 'Registrado hoy' : 'Toca si te has movido'}</Text>
+      <Text numberOfLines={1} maxFontSizeMultiplier={1.25} style={[styles.caption, done ? styles.captionMet : null]}>
+        {done ? 'Registrado hoy' : 'Toca si te has movido'}
+      </Text>
     </View>
-    <Track percent={done ? 100 : 0} color={Colors.workout} trackColor={Colors.workoutSoft} />
+    <Track percent={done ? 100 : 0} color={done ? Colors.success : Colors.workout} trackColor={done ? Colors.successSoft : Colors.workoutSoft} />
   </Pressable>
 ));
 
@@ -164,12 +166,12 @@ const MealCell = memo(({ calories, goal, proteinG, proteinGoal, onPress }: { cal
       accessibilityRole="button"
       accessibilityLabel="Comida"
       onPress={onPress}
-      style={({ pressed }) => [styles.cell, styles.cellEdge, styles.cellBottom, pressed ? styles.cellPressed : null]}
+      style={({ pressed }) => [styles.cell, styles.cellEdge, styles.cellBottom, met ? styles.cellMet : null, pressed ? styles.cellPressed : null]}
     >
-      <CellLabel name="Comida" color={Colors.food} soft={Colors.foodSoft} icon={Utensils}>
+      <CellLabel name="Comida" color={Colors.food} soft={Colors.foodSoft} icon={Utensils} met={met}>
         {proteinGoal > 0 ? (
           <View style={[styles.pill, proteinMet ? styles.pillFoodMet : styles.pillFood]}>
-            <Text style={[styles.pillText, proteinMet ? styles.pillFoodMetText : styles.pillFoodText]}>
+            <Text maxFontSizeMultiplier={1.2} style={[styles.pillText, proteinMet ? styles.pillFoodMetText : styles.pillFoodText]}>
               {formatNumber(proteinG)}g P
             </Text>
           </View>
@@ -178,11 +180,11 @@ const MealCell = memo(({ calories, goal, proteinG, proteinGoal, onPress }: { cal
       <View style={styles.valueBlock}>
         <View style={styles.valueLine}>
           <AnimatedNumber value={calories} kind="kcal" style={styles.figure} />
-          <Text numberOfLines={1} style={styles.unit}>
+          <Text numberOfLines={1} maxFontSizeMultiplier={1.25} style={styles.unit}>
             kcal
           </Text>
         </View>
-        <Text numberOfLines={1} style={[styles.caption, met ? styles.captionMet : null]}>
+        <Text numberOfLines={1} maxFontSizeMultiplier={1.25} style={[styles.caption, met ? styles.captionMet : null]}>
           {calories === 0
             ? `Meta ${formatNumber(goal)} kcal`
             : proteinGoal > 0
@@ -192,7 +194,7 @@ const MealCell = memo(({ calories, goal, proteinG, proteinGoal, onPress }: { cal
                 : `Quedan ${formatNumber(left)} kcal`}
         </Text>
       </View>
-      <Track percent={percent(calories, goal)} color={Colors.food} trackColor={Colors.foodSoft} />
+      <Track percent={percent(calories, goal)} color={met ? Colors.success : Colors.food} trackColor={met ? Colors.successSoft : Colors.foodSoft} />
     </Pressable>
   );
 });

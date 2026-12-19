@@ -1,7 +1,7 @@
-import React, { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import * as Clipboard from 'expo-clipboard';
-import { Cloud, CloudOff, Copy, Download, RefreshCw, Sparkles, TriangleAlert } from 'lucide-react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ChevronRight, Sparkles, TriangleAlert } from 'lucide-react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { EmailCodeFlow } from '../../components/auth/EmailCodeFlow';
@@ -9,10 +9,6 @@ import { ConfirmSheet } from '../../components/ui/ConfirmSheet';
 import { BeaconMark } from '../../components/ui/BeaconMark';
 import { HeroCard } from '../../components/ui/HeroCard';
 import { ListRow } from '../../components/ui/ListRow';
-import { Stepper } from '../../components/ui/Stepper';
-import { Switch } from '../../components/ui/Switch';
-import { TimePill } from '../../components/ui/TimePill';
-import { Button } from '../../components/ui/Button';
 import { Colors } from '../../constants/colors';
 import { cardShadow, Radius, Spacing } from '../../constants/spacing';
 import { Type } from '../../constants/typography';
@@ -25,13 +21,21 @@ import { toast } from '../../lib/toast';
 import { getIdentity } from '../../services/authService';
 import { confirmEmailLink, requestEmailLink } from '../../services/emailAuth';
 import { createConnectorUrl, getConnectorStatus, revokeConnector } from '../../services/claudeConnector';
-import { copyBackupToClipboard, exportBackup } from '../../services/exportService';
+import {
+  BackupSnapshot,
+  copyBackupToClipboard,
+  exportBackup,
+  parseBackupSnapshot,
+  pickWebJsonFile,
+  restoreBackupSnapshot,
+} from '../../services/exportService';
+import { seedDemoData } from '../../services/demoSeedService';
 import { flushLocalData } from '../../services/localSync';
-import { getPreferences, Preferences, savePreferences, stepProteinGoal } from '../../services/preferencesService';
-import { applyReminders, getCachedReminderProgress, getReminders, ReminderSettings } from '../../services/reminders';
-import { planReminderSlot } from '../../services/reminderPlanner';
-import { formatHours, formatNumber, formatRelative, formatWater } from '../../utils/format';
+import { getPreferences, Preferences, savePreferences } from '../../services/preferencesService';
+import { applyReminders, getReminders, ReminderSettings } from '../../services/reminders';
+import { formatNumber } from '../../utils/format';
 import app from '../../app.json';
+import { ClaudeSection, DataBackupSection, GoalsSection, RemindersSection } from './components/SettingsSections';
 import { connectorMachine, SettingsSheet } from './settingsMachine';
 
 export const SettingsScreen = () => {
@@ -43,6 +47,9 @@ export const SettingsScreen = () => {
   const { state: connector, stateRef: connectorRef, send: sendConnector } = useMachine(connectorMachine);
   const [reminders, setReminders] = useState<ReminderSettings | null>(null);
   const [exporting, setExporting] = useState(false);
+  const [restoring, setRestoring] = useState(false);
+  const [pendingRestore, setPendingRestore] = useState<{ snapshot: BackupSnapshot; tableCount: number } | null>(null);
+  const [seeding, setSeeding] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [pendingLocalCount, setPendingLocalCount] = useState(0);
   const syncState = useSyncExternalStore(subscribeSyncState, getSyncSnapshot);
@@ -56,12 +63,12 @@ export const SettingsScreen = () => {
     }
   }, []);
 
-  const refreshUser = async () => {
+  const refreshUser = useCallback(async () => {
     const { data } = await rawSupabase.auth.getUser();
     setEmail(data.user?.email ?? null);
-  };
+  }, []);
 
-  const refreshConnector = async () => {
+  const refreshConnector = useCallback(async () => {
     try {
       const status = await getConnectorStatus();
       sendConnector({ type: 'LOADED', status });
@@ -69,7 +76,7 @@ export const SettingsScreen = () => {
       console.error(error);
       sendConnector({ type: 'LOAD_FAILED' });
     }
-  };
+  }, [sendConnector]);
 
   useEffect(() => {
     getPreferences().then(setPrefs).catch((error) => console.error(error));
@@ -77,35 +84,37 @@ export const SettingsScreen = () => {
     void refreshConnector();
     void refreshLocalPending();
     getReminders().then(setReminders).catch((error) => console.error(error));
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [refreshConnector, refreshLocalPending, refreshUser]);
 
-  const updatePrefs = (patch: Partial<Preferences>) => {
+  const updatePrefs = useCallback((patch: Partial<Preferences>) => {
     setPrefs((current) => {
       if (!current) return current;
       const next = { ...current, ...patch };
       void savePreferences(next);
       return next;
     });
-  };
+  }, []);
 
-  const commitReminders = async (next: ReminderSettings) => {
-    try {
-      const saved = await applyReminders(next);
-      if (!saved) {
-        toast.show({
-          message: Platform.OS === 'web' ? 'Los recordatorios se programan en el móvil.' : 'Activa las notificaciones de Beacon en los ajustes del sistema.',
-          kind: 'error',
-        });
-        return;
+  const commitReminders = useCallback((next: ReminderSettings) => {
+    void (async () => {
+      try {
+        const saved = await applyReminders(next);
+        if (!saved) {
+          toast.show({
+            message: Platform.OS === 'web' ? 'Los recordatorios se programan en el móvil.' : 'Activa las notificaciones de Beacon en los ajustes del sistema.',
+            kind: 'error',
+          });
+          return;
+        }
+        setReminders(saved);
+      } catch (error) {
+        console.error(error);
+        toast.show({ message: 'No se ha podido programar el aviso.', kind: 'error' });
       }
-      setReminders(saved);
-    } catch (error) {
-      console.error(error);
-      toast.show({ message: 'No se ha podido programar el aviso.', kind: 'error' });
-    }
-  };
+    })();
+  }, []);
 
-  const onCreateLink = async () => {
+  const onCreateLink = useCallback(async () => {
     const current = connectorRef.current;
     if (current.phase === 'loading' || current.working !== 'idle') return;
     sendConnector({ type: 'CREATE_START' });
@@ -118,9 +127,9 @@ export const SettingsScreen = () => {
       sendConnector({ type: 'CREATE_ERR' });
       toast.show({ message: 'No se ha podido crear el enlace.', kind: 'error' });
     }
-  };
+  }, [connectorRef, refreshConnector, sendConnector]);
 
-  const onRevokeConnector = async () => {
+  const onRevokeConnector = useCallback(async () => {
     const current = connectorRef.current;
     if (current.phase !== 'connected' || current.working !== 'idle') return;
     sendConnector({ type: 'REVOKE_START' });
@@ -133,79 +142,152 @@ export const SettingsScreen = () => {
       sendConnector({ type: 'REVOKE_ERR' });
       toast.show({ message: 'No se ha podido desconectar.', kind: 'error' });
     }
-  };
+  }, [connectorRef, refreshConnector, sendConnector]);
 
-  const onExportBackup = async () => {
+  const onRequestNewLink = useCallback(() => {
+    if (connectorRef.current.phase === 'connected') setSheet('confirmNewLink');
+    else void onCreateLink();
+  }, [connectorRef, onCreateLink]);
+
+  const onRequestDisconnect = useCallback(() => setSheet('confirmDisconnect'), []);
+
+  const onExportBackup = useCallback(() => {
     if (exporting) return;
     setExporting(true);
-    try {
-      const result = await exportBackup(app.expo.version);
-      const countText = result.totalRecords === 1 ? '1 registro' : `${formatNumber(result.totalRecords)} registros`;
-      toast.show({
-        message: result.method === 'download' ? `Copia descargada · ${countText}` : `Copia lista · ${countText}`,
-        kind: 'success',
-      });
-    } catch (error) {
-      console.error(error);
-      toast.show({ message: 'No se ha podido exportar la copia.', kind: 'error' });
-    } finally {
-      setExporting(false);
-    }
-  };
+    void (async () => {
+      try {
+        const result = await exportBackup(app.expo.version);
+        const countText = result.totalRecords === 1 ? '1 registro' : `${formatNumber(result.totalRecords)} registros`;
+        toast.show({
+          message: result.method === 'download' ? `Copia descargada · ${countText}` : `Copia lista · ${countText}`,
+          kind: 'success',
+        });
+      } catch (error) {
+        console.error(error);
+        toast.show({ message: 'No se ha podido exportar la copia.', kind: 'error' });
+      } finally {
+        setExporting(false);
+      }
+    })();
+  }, [exporting]);
 
-  const onCopyBackup = async () => {
+  const onCopyBackup = useCallback(() => {
     if (exporting) return;
     setExporting(true);
-    try {
-      const { totalRecords } = await copyBackupToClipboard(app.expo.version);
-      const countText = totalRecords === 1 ? '1 registro' : `${formatNumber(totalRecords)} registros`;
-      toast.show({ message: `JSON copiado · ${countText}`, kind: 'info' });
-    } catch (error) {
-      console.error(error);
-      toast.show({ message: 'No se ha podido copiar la copia.', kind: 'error' });
-    } finally {
-      setExporting(false);
-    }
-  };
+    void (async () => {
+      try {
+        const { totalRecords } = await copyBackupToClipboard(app.expo.version);
+        const countText = totalRecords === 1 ? '1 registro' : `${formatNumber(totalRecords)} registros`;
+        toast.show({ message: `JSON copiado · ${countText}`, kind: 'info' });
+      } catch (error) {
+        console.error(error);
+        toast.show({ message: 'No se ha podido copiar la copia.', kind: 'error' });
+      } finally {
+        setExporting(false);
+      }
+    })();
+  }, [exporting]);
 
-  const onSyncNow = async () => {
+  const onRequestRestore = useCallback(() => {
+    if (restoring) return;
+    void (async () => {
+      try {
+        const raw = Platform.OS === 'web' ? await pickWebJsonFile() : await Clipboard.getStringAsync();
+        if (raw == null) return;
+        const parsed = parseBackupSnapshot(raw);
+        if (!parsed.ok) {
+          toast.show({ message: parsed.error, kind: 'error' });
+          return;
+        }
+        setPendingRestore({ snapshot: parsed.snapshot, tableCount: parsed.tableCount });
+        setSheet('confirmRestore');
+      } catch (error) {
+        console.error(error);
+        toast.show({ message: 'No se ha podido leer la copia JSON.', kind: 'error' });
+      }
+    })();
+  }, [restoring]);
+
+  const onConfirmRestore = useCallback(() => {
+    if (!pendingRestore || restoring) return;
+    const { snapshot } = pendingRestore;
+    setRestoring(true);
+    setPendingRestore(null);
+    void (async () => {
+      try {
+        const result = await restoreBackupSnapshot(snapshot);
+        const [nextPrefs, nextReminders] = await Promise.all([getPreferences(), getReminders()]);
+        setPrefs(nextPrefs);
+        setReminders(nextReminders);
+        await refreshLocalPending();
+        const countText = result.restoredRecords === 1 ? '1 registro' : `${formatNumber(result.restoredRecords)} registros`;
+        if (result.failedTables.length > 0) {
+          toast.show({ message: `Restaurados ${countText} (falló: ${result.failedTables.join(', ')}).`, kind: 'error' });
+        } else {
+          toast.show({
+            message: result.mode === 'local' ? `Copia restaurada en local · ${countText}` : `Copia restaurada · ${countText}`,
+            kind: 'success',
+          });
+        }
+      } catch (error) {
+        console.error(error);
+        toast.show({ message: 'No se ha podido restaurar la copia.', kind: 'error' });
+      } finally {
+        setRestoring(false);
+      }
+    })();
+  }, [pendingRestore, refreshLocalPending, restoring]);
+
+  const onRequestSeedDemo = useCallback(() => {
+    if (seeding) return;
+    setSheet('confirmSeedDemo');
+  }, [seeding]);
+
+  const onSeedDemo = useCallback(() => {
+    if (seeding) return;
+    setSeeding(true);
+    void (async () => {
+      try {
+        await seedDemoData();
+        toast.show({ message: 'Datos de prueba cargados.', kind: 'success' });
+      } catch (error) {
+        console.error(error);
+        toast.show({ message: 'No se han podido cargar los datos de prueba.', kind: 'error' });
+      } finally {
+        setSeeding(false);
+      }
+    })();
+  }, [seeding]);
+
+  const onSyncNow = useCallback(() => {
     if (syncing) return;
     setSyncing(true);
-    try {
-      const identity = await getIdentity();
-      if (identity.mode !== 'account') {
-        toast.show({ message: 'Sin conexión a la nube ahora mismo.', kind: 'error' });
-        return;
+    void (async () => {
+      try {
+        const identity = await getIdentity();
+        if (identity.mode !== 'account') {
+          toast.show({ message: 'Sin conexión a la nube ahora mismo.', kind: 'error' });
+          return;
+        }
+        await flushLocalData(identity.userId);
+        await refreshLocalPending();
+        toast.show({ message: 'Sincronización completada.', kind: 'success' });
+      } catch (error) {
+        console.error(error);
+        toast.show({ message: 'No se ha podido sincronizar ahora.', kind: 'error' });
+      } finally {
+        setSyncing(false);
       }
-      await flushLocalData(identity.userId);
-      await refreshLocalPending();
-      toast.show({ message: 'Sincronización completada.', kind: 'success' });
-    } catch (error) {
-      console.error(error);
-      toast.show({ message: 'No se ha podido sincronizar ahora.', kind: 'error' });
-    } finally {
-      setSyncing(false);
-    }
-  };
+    })();
+  }, [refreshLocalPending, syncing]);
 
-  const storageStatus = describeStorageStatus({
-    mode: syncState.mode,
-    hasEmail: Boolean(email),
-    pendingLocalCount,
-  });
+  const storageStatus = useMemo(
+    () => describeStorageStatus({ mode: syncState.mode, hasEmail: Boolean(email), pendingLocalCount }),
+    [email, pendingLocalCount, syncState.mode],
+  );
+  const contentStyle = useMemo(() => [styles.content, { paddingBottom: insets.bottom + 36 }], [insets.bottom]);
 
   const connectorActive = connector.phase === 'connected';
-  const connectorBusy = connector.phase === 'loading' || connector.working !== 'idle';
-  const connectorCreating = connector.phase !== 'loading' && connector.working === 'creating';
-  const connectorRevoking = connector.phase === 'connected' && connector.working === 'revoking';
-  const connectorLink = connector.phase === 'connected' ? connector.link : null;
-  const connectorSummary =
-    connector.phase === 'loading'
-      ? 'Comprobando conexión…'
-      : connector.phase === 'connected'
-        ? `Conectado · último uso ${connector.lastUsedAt ? formatRelative(connector.lastUsedAt) : 'todavía no'}`
-        : 'Sin conectar · Crea un enlace y pégalo en Claude';
-
   const displayName = prefs?.displayName.trim() ?? '';
   const initial = displayName.charAt(0).toUpperCase();
 
@@ -222,7 +304,7 @@ export const SettingsScreen = () => {
           <Text style={styles.doneText}>Listo</Text>
         </Pressable>
       </View>
-      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 36 }]}>
+      <ScrollView contentContainerStyle={contentStyle}>
         <HeroCard accent={connectorActive ? '#10B981' : '#4C73FF'} accentOpacity={0.24} style={styles.profileHero}>
           <View style={styles.profileRow}>
             <View style={styles.avatar}>
@@ -262,15 +344,21 @@ export const SettingsScreen = () => {
         </HeroCard>
 
         {!email ? (
-          <View style={styles.banner}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Vincular email"
+            onPress={() => setSheet('emailLink')}
+            style={({ pressed }) => [styles.banner, pressed ? styles.pressed : null]}
+          >
             <View style={styles.bannerIcon}>
               <TriangleAlert color={Colors.warning} size={16} />
             </View>
             <View style={styles.bannerCopy}>
               <Text style={styles.bannerTitle}>Vincula tu email</Text>
-              <Text style={styles.bannerText}>Así no pierdes los datos si cambias de móvil. El código no se puede enviar ahora; todo sigue guardado en este móvil.</Text>
+              <Text style={styles.bannerText}>Guarda tu cuenta con un código por email para no perder tus datos al cambiar de dispositivo.</Text>
             </View>
-          </View>
+            <ChevronRight color={Colors.warning} size={18} strokeWidth={2.2} style={styles.bannerChevron} />
+          </Pressable>
         ) : null}
 
         <Text style={styles.group}>Cuenta</Text>
@@ -293,184 +381,22 @@ export const SettingsScreen = () => {
           <ListRow title="Email" value={email ?? 'Vincular'} valueColor={email ? Colors.text3 : Colors.accent} chevron onPress={() => setSheet('emailLink')} last />
         </View>
 
-        {prefs ? (
-          <>
-            <Text style={styles.group}>Objetivos</Text>
-            <View style={styles.groupCard}>
-              <View style={styles.goal}>
-                <Text style={styles.goalLabel}>Agua</Text>
-                <Stepper
-                  value={formatWater(prefs.waterMl)}
-                  decrementLabel="Menos agua"
-                  incrementLabel="Más agua"
-                  onDecrement={() => updatePrefs({ waterMl: Math.max(250, prefs.waterMl - 250) })}
-                  onIncrement={() => updatePrefs({ waterMl: prefs.waterMl + 250 })}
-                />
-              </View>
-              <View style={styles.goal}>
-                <Text style={styles.goalLabel}>Calorías</Text>
-                <Stepper
-                  value={formatNumber(prefs.calories)}
-                  decrementLabel="Menos calorías"
-                  incrementLabel="Más calorías"
-                  onDecrement={() => updatePrefs({ calories: Math.max(50, prefs.calories - 50) })}
-                  onIncrement={() => updatePrefs({ calories: prefs.calories + 50 })}
-                />
-              </View>
-              <View style={styles.goal}>
-                <Text style={styles.goalLabel}>Proteína</Text>
-                <Stepper
-                  value={prefs.proteinG > 0 ? `${formatNumber(prefs.proteinG)} g` : 'Sin meta'}
-                  decrementLabel="Menos proteína"
-                  incrementLabel="Más proteína"
-                  onDecrement={() => updatePrefs({ proteinG: stepProteinGoal(prefs.proteinG, -1) })}
-                  onIncrement={() => updatePrefs({ proteinG: stepProteinGoal(prefs.proteinG, 1) })}
-                />
-              </View>
-              <View style={[styles.goal, styles.last]}>
-                <Text style={styles.goalLabel}>Sueño</Text>
-                <Stepper
-                  value={formatHours(prefs.sleepHours)}
-                  decrementLabel="Menos sueño"
-                  incrementLabel="Más sueño"
-                  onDecrement={() => updatePrefs({ sleepHours: Math.max(0.5, Math.round((prefs.sleepHours - 0.5) * 2) / 2) })}
-                  onIncrement={() => updatePrefs({ sleepHours: Math.round((prefs.sleepHours + 0.5) * 2) / 2 })}
-                />
-              </View>
-            </View>
-          </>
-        ) : null}
-
-        <Text style={styles.group}>Recordatorios</Text>
-        <View style={styles.groupCard}>
-          {reminders
-            ? (['water', 'habits', 'tasks', 'weekly'] as const).map((key) => {
-                const label = key === 'water' ? 'Agua' : key === 'habits' ? 'Hábitos' : key === 'tasks' ? 'Tareas' : 'Resumen del domingo';
-                const skipped =
-                  reminders[key].enabled &&
-                  planReminderSlot({
-                    key,
-                    baseId: key,
-                    enabled: true,
-                    time: reminders[key].time,
-                    progress: getCachedReminderProgress(),
-                  }).skippedToday;
-                return (
-                  <View key={key} style={styles.goal}>
-                    <View style={styles.reminderCopy}>
-                      <Text style={styles.reminderTitle}>{label}</Text>
-                      {skipped ? <Text style={styles.reminderSkipped}>Cumplido hoy · avisará mañana</Text> : null}
-                    </View>
-                    <TimePill
-                      label={label}
-                      value={reminders[key].time}
-                      onChange={(time) => void commitReminders({ ...reminders, [key]: { ...reminders[key], time } })}
-                    />
-                    <Switch
-                      label={label}
-                      value={reminders[key].enabled}
-                      onValueChange={(enabled) => void commitReminders({ ...reminders, [key]: { ...reminders[key], enabled } })}
-                    />
-                  </View>
-                );
-              })
-            : null}
-          <Text style={styles.note}>Solo te avisamos si aún no has cumplido ese objetivo. El resumen llega los domingos.</Text>
-        </View>
-
-        <Text style={styles.group}>Claude</Text>
-        <View style={[styles.groupCard, styles.claudeCard]}>
-          <View style={styles.claude}>
-            <View style={[styles.dot, { backgroundColor: connectorActive ? Colors.success : Colors.text4 }]} />
-            <Text style={styles.goalLabel}>{connectorSummary}</Text>
-          </View>
-          {connectorLink ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Copiar enlace"
-              onPress={() => void Clipboard.setStringAsync(connectorLink).then(() => toast.show({ message: 'Enlace copiado.', kind: 'info' }))}
-              style={styles.linkBox}
-            >
-              <Text style={styles.link}>Toca para copiar el enlace. Solo se muestra ahora.</Text>
-            </Pressable>
-          ) : null}
-          <Button
-            title="Crear enlace nuevo"
-            variant="secondary"
-            size="md"
-            loading={connectorCreating}
-            disabled={connectorBusy && !connectorCreating}
-            onPress={() => {
-              if (connectorActive) setSheet('confirmNewLink');
-              else void onCreateLink();
-            }}
-          />
-          {connectorActive ? (
-            <Button
-              title="Desconectar"
-              variant="danger"
-              size="md"
-              loading={connectorRevoking}
-              disabled={connectorBusy && !connectorRevoking}
-              onPress={() => setSheet('confirmDisconnect')}
-            />
-          ) : null}
-        </View>
-
-        <Text style={styles.group}>Tus datos</Text>
-        <View style={styles.groupCard}>
-          <View style={styles.syncRow}>
-            <View
-              style={[
-                styles.syncIcon,
-                storageStatus.tone === 'local'
-                  ? styles.syncIconLocal
-                  : storageStatus.tone === 'pending'
-                    ? styles.syncIconPending
-                    : styles.syncIconOk,
-              ]}
-            >
-              {storageStatus.tone === 'local' ? (
-                <CloudOff color={Colors.warning} size={16} strokeWidth={2.2} />
-              ) : (
-                <Cloud color={storageStatus.tone === 'pending' ? Colors.accent : Colors.success} size={16} strokeWidth={2.2} />
-              )}
-            </View>
-            <View style={styles.syncCopy}>
-              <Text style={styles.syncTitle}>{storageStatus.title}</Text>
-              <Text style={styles.syncDetail}>{storageStatus.detail}</Text>
-            </View>
-          </View>
-          {pendingLocalCount > 0 ? (
-            <ListRow
-              title="Sincronizar ahora"
-              value={syncing ? 'Subiendo…' : undefined}
-              icon={RefreshCw}
-              iconColor={Colors.accent}
-              iconSoft={Colors.accentSoft}
-              chevron
-              onPress={() => void onSyncNow()}
-            />
-          ) : null}
-          <ListRow
-            title="Exportar copia de seguridad"
-            value={exporting ? 'Preparando…' : 'JSON'}
-            icon={Download}
-            iconColor={Colors.accent}
-            iconSoft={Colors.accentSoft}
-            chevron
-            onPress={() => void onExportBackup()}
-          />
-          <ListRow
-            title="Copiar datos en JSON"
-            icon={Copy}
-            iconColor={Colors.text2}
-            iconSoft={Colors.fill}
-            chevron
-            last
-            onPress={() => void onCopyBackup()}
-          />
-        </View>
+        {prefs ? <GoalsSection prefs={prefs} onUpdate={updatePrefs} /> : null}
+        <RemindersSection reminders={reminders} onCommit={commitReminders} />
+        <ClaudeSection connector={connector} onRequestNewLink={onRequestNewLink} onRequestDisconnect={onRequestDisconnect} />
+        <DataBackupSection
+          storageStatus={storageStatus}
+          pendingLocalCount={pendingLocalCount}
+          syncing={syncing}
+          exporting={exporting}
+          restoring={restoring}
+          seeding={seeding}
+          onSyncNow={onSyncNow}
+          onExportBackup={onExportBackup}
+          onCopyBackup={onCopyBackup}
+          onRestoreBackup={onRequestRestore}
+          onSeedDemo={onRequestSeedDemo}
+        />
 
         <View style={styles.brand}>
           <BeaconMark size={18} color={Colors.text4} dimOpacity={0.4} />
@@ -512,6 +438,37 @@ export const SettingsScreen = () => {
           warning();
           setSheet('none');
           void onRevokeConnector();
+        }}
+      />
+      <ConfirmSheet
+        visible={sheet === 'confirmRestore' && pendingRestore != null}
+        title="¿Restaurar copia de seguridad?"
+        body={
+          pendingRestore
+            ? `Se importarán ${formatNumber(pendingRestore.snapshot.summary.totalRecords)} registros en ${pendingRestore.tableCount} tablas (copia v${pendingRestore.snapshot.appVersion}). Los registros con el mismo ID se actualizarán.`
+            : ''
+        }
+        confirmLabel="Restaurar"
+        onClose={() => {
+          setPendingRestore(null);
+          setSheet('none');
+        }}
+        onConfirm={() => {
+          warning();
+          setSheet('none');
+          onConfirmRestore();
+        }}
+      />
+      <ConfirmSheet
+        visible={sheet === 'confirmSeedDemo'}
+        title="¿Cargar datos de prueba?"
+        body="Se añadirán registros de ejemplo (hábitos, agua, sueño, comidas, entreno y proyectos) a tu cuenta actual. No borra lo que ya tienes."
+        confirmLabel="Cargar demo"
+        onClose={() => setSheet('none')}
+        onConfirm={() => {
+          warning();
+          setSheet('none');
+          onSeedDemo();
         }}
       />
     </View>
@@ -566,8 +523,8 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(110, 231, 183, 0.28)',
   },
   pillDot: { width: 6, height: 6, borderRadius: 3 },
-  heroPillText: { ...Type.caption, fontSize: 11.5, color: Colors.heroMuted, fontFamily: 'Outfit_600SemiBold' },
-  heroPillConnectedText: { ...Type.caption, fontSize: 11.5, color: '#A7F3D0', fontFamily: 'Outfit_600SemiBold' },
+  heroPillText: { ...Type.caption, fontSize: 11.5, color: Colors.heroMuted, fontFamily: 'Inter_600SemiBold' },
+  heroPillConnectedText: { ...Type.caption, fontSize: 11.5, color: '#A7F3D0', fontFamily: 'Inter_600SemiBold' },
   banner: {
     backgroundColor: Colors.warningSoft,
     borderRadius: Radius.lg,
@@ -587,6 +544,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   bannerCopy: { flex: 1, gap: 4 },
+  bannerChevron: { alignSelf: 'center' },
   bannerTitle: { ...Type.bodyStrong, color: Colors.ink },
   bannerText: { ...Type.caption, fontSize: 13.5, lineHeight: 19, color: Colors.text2 },
   group: { ...Type.label, color: Colors.text3, marginTop: 10, marginBottom: 4, paddingHorizontal: 4 },
@@ -599,48 +557,17 @@ const styles = StyleSheet.create({
     borderColor: Colors.hairline,
     ...cardShadow,
   },
-  claudeCard: { paddingBottom: 14, gap: 6 },
-  goal: { minHeight: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: Colors.line },
-  last: { borderBottomWidth: 0 },
-  goalLabel: { ...Type.body, color: Colors.ink, flex: 1 },
-  reminderCopy: { flex: 1, gap: 2, paddingVertical: 8 },
-  reminderTitle: { ...Type.body, color: Colors.ink },
-  reminderSkipped: { ...Type.caption, fontSize: 11.5, color: Colors.success, fontFamily: 'Outfit_600SemiBold' },
-  syncRow: {
+  goal: {
+    minHeight: 56,
     flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 12,
-    paddingVertical: 14,
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: Colors.line,
   },
-  syncIcon: {
-    width: 34,
-    height: 34,
-    borderRadius: Radius.sm,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 1,
-  },
-  syncIconOk: { backgroundColor: Colors.foodSoft },
-  syncIconLocal: { backgroundColor: Colors.warningSoft },
-  syncIconPending: { backgroundColor: Colors.accentSoft },
-  syncCopy: { flex: 1, gap: 3 },
-  syncTitle: { ...Type.bodyStrong, fontSize: 15, color: Colors.ink },
-  syncDetail: { ...Type.caption, fontSize: 12.5, lineHeight: 18, color: Colors.text3 },
+  goalLabel: { ...Type.body, color: Colors.ink, flex: 1 },
   nameInput: { ...Type.body, color: Colors.text2, textAlign: 'right', minHeight: 44, minWidth: 140, flex: 1 },
-  note: { ...Type.caption, color: Colors.text3, paddingVertical: 12 },
-  claude: { minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  dot: { width: 8, height: 8, borderRadius: 4 },
-  linkBox: {
-    minHeight: 44,
-    paddingHorizontal: 12,
-    borderRadius: Radius.md,
-    backgroundColor: Colors.accentSoft,
-    justifyContent: 'center',
-    marginBottom: 4,
-  },
-  link: { ...Type.caption, fontFamily: 'Outfit_600SemiBold', color: Colors.accent },
   brand: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: 20 },
   version: { ...Type.caption, color: Colors.text4, textAlign: 'center' },
 });

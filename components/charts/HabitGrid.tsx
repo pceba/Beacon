@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { memo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Colors } from '../../constants/colors';
 import { Type, tabular } from '../../constants/typography';
@@ -19,7 +19,7 @@ type Props = {
   rows: HabitRow[];
 };
 
-export const HabitGrid = ({ mode, days, rows }: Props) => {
+export const HabitGrid = memo(({ mode, days, rows }: Props) => {
   if (mode === 'meter') {
     return (
       <View style={styles.meters}>
@@ -66,20 +66,20 @@ export const HabitGrid = ({ mode, days, rows }: Props) => {
       ))}
     </View>
   );
-};
+});
 
 const styles = StyleSheet.create({
   grid: { gap: 8 },
   line: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   nameSlot: { flex: 1 },
   name: { flex: 1, ...Type.bodyStrong, fontSize: 14, lineHeight: 18, color: Colors.ink },
-  day: { width: 22, textAlign: 'center', fontFamily: 'Outfit_600SemiBold', fontSize: 11, color: Colors.text4 },
+  day: { width: 22, textAlign: 'center', fontFamily: 'Inter_600SemiBold', fontSize: 11, color: Colors.text4 },
   dayToday: { color: Colors.ink },
   cell: { width: 22, height: 22, borderRadius: 7 },
   today: { borderWidth: 1.5, borderColor: Colors.ink },
   todayOn: { borderColor: 'rgba(255,255,255,0.75)' },
   pctSlot: { width: 44 },
-  pct: { width: 44, textAlign: 'right', ...tabular, fontFamily: 'Outfit_600SemiBold', fontSize: 13, color: Colors.text2 },
+  pct: { width: 44, textAlign: 'right', ...tabular, fontFamily: 'Inter_600SemiBold', fontSize: 13, color: Colors.text2 },
   meters: { gap: 12 },
   meterName: { width: 118, ...Type.bodyStrong, fontSize: 14, lineHeight: 18, color: Colors.ink },
   meterRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },

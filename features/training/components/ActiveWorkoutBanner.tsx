@@ -98,5 +98,5 @@ const styles = StyleSheet.create({
     borderRadius: Radius.pill,
     backgroundColor: Colors.workout,
   },
-  action: { ...Type.caption, fontFamily: 'Outfit_600SemiBold', color: '#FFFFFF' },
+  action: { ...Type.caption, fontFamily: 'Inter_600SemiBold', color: '#FFFFFF' },
 });

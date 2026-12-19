@@ -1,5 +1,6 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import { FlatList, ListRenderItem, Platform, StyleSheet, Text, TextInput, View } from 'react-native';
+import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { NavigationProp, RouteProp, StackActions, useNavigation, useRoute } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQuery } from '@tanstack/react-query';
@@ -10,17 +11,17 @@ import { HeroCard } from '../../../components/ui/HeroCard';
 import { InlineError } from '../../../components/ui/InlineError';
 import { SkeletonBlock } from '../../../components/ui/Skeleton';
 import { Colors } from '../../../constants/colors';
+import { Motion } from '../../../constants/motion';
 import { Radius, Spacing } from '../../../constants/spacing';
 import { Type, tabular } from '../../../constants/typography';
+import { useReduceMotion } from '../../../hooks/useReduceMotion';
 import { LogStackParamList } from '../../../types/navigation';
 import { LoggedExercise, LoggedSet, maxE1rm, normalizeExerciseName } from '../../../utils/exerciseProgress';
 import { finishLog, useReturnToToday } from '../../../utils/finishLog';
 import { formatNumber } from '../../../utils/format';
 import { ExerciseCard } from '../components/ExerciseCard';
-import { RestBar } from '../components/RestBar';
 import { SessionSheets } from '../components/SessionSheets';
 import { SessionTopBar } from '../components/SessionTopBar';
-import { useRestTimer } from '../hooks/useRestTimer';
 import { useSession } from '../hooks/useSession';
 import { useSessionFlow } from '../hooks/useSessionFlow';
 import { weekdayDayMonth } from '../labels';
@@ -32,6 +33,24 @@ type Route = RouteProp<LogStackParamList, 'WorkoutDetailScreen'>;
 
 const NO_HISTORY: LoggedExercise[] = [];
 const keyOf = (exercise: ExerciseDraft) => exercise.id;
+
+const SessionProgressBar = memo(({ pct }: { pct: number }) => {
+  const reduce = useReduceMotion();
+  const clamped = Math.max(0, Math.min(100, pct));
+  const progress = useSharedValue(clamped);
+
+  useEffect(() => {
+    progress.value = reduce ? clamped : withSpring(clamped, Motion.springBar);
+  }, [clamped, progress, reduce]);
+
+  const fillStyle = useAnimatedStyle(() => ({ width: `${progress.value}%` }));
+
+  return (
+    <View style={styles.progressTrack}>
+      <Animated.View style={[styles.progressFill, clamped >= 100 ? styles.progressFillDone : null, fillStyle]} />
+    </View>
+  );
+});
 
 const SessionSkeleton = ({ top }: { top: number }) => (
   <View style={[styles.screen, styles.skeletonWrap, { paddingTop: top + Spacing.md }]}>
@@ -61,7 +80,6 @@ export const WorkoutDetailScreen = () => {
   useReturnToToday(fromToday);
   const { state, status, stateRef, actions } = useSession(workoutId);
   const strength = useQuery(trainingQueries.strength());
-  const rest = useRestTimer();
   const [nameFocused, setNameFocused] = useState(false);
   const workout = state.workout;
   const live = !!workout && !workout.completed && mode !== 'edit';
@@ -104,9 +122,6 @@ export const WorkoutDetailScreen = () => {
     stateRef,
     history,
     live,
-    startRest: rest.start,
-    stopRest: rest.stop,
-    toggleRest: rest.toggleEnabled,
     close,
     saveAsRoutine,
   });
@@ -121,6 +136,69 @@ export const WorkoutDetailScreen = () => {
   );
 
   const onSaveExerciseNotes = useCallback((id: string, notes: string) => actions.patchExercise(id, { notes: notes.trim() || null }), [actions]);
+  const contentStyle = useMemo(() => [styles.content, { paddingBottom: insets.bottom + 48 }], [insets.bottom]);
+  const onNameFocus = useCallback(() => setNameFocused(true), []);
+  const onNameBlur = useCallback(() => {
+    setNameFocused(false);
+    void actions.flushAll();
+  }, [actions]);
+
+  const header = useMemo(() => {
+    if (!workout) return null;
+    return (
+      <HeroCard accent={Colors.accentGlow} accentOpacity={0.28} style={styles.hero}>
+        <Text style={styles.kicker}>{live ? 'SESIÓN EN CURSO' : weekdayDayMonth(workout.startedAt).toUpperCase()}</Text>
+        <TextInput
+          accessibilityLabel="Nombre del entreno"
+          value={workout.name}
+          onChangeText={actions.renameWorkout}
+          onFocus={onNameFocus}
+          onBlur={onNameBlur}
+          placeholder="Entreno"
+          placeholderTextColor={Colors.heroSubtle}
+          maxLength={60}
+          style={[styles.name, nameFocused ? styles.nameFocused : null]}
+        />
+        {workout.notes ? <Text style={styles.notes}>{workout.notes}</Text> : null}
+        <View style={styles.statsRow}>
+          <View style={styles.statTile}>
+            <Text style={styles.statLabel}>SERIES</Text>
+            <Text style={styles.statValue}>
+              {formatNumber(telemetry.setsDone)}
+              {telemetry.totalSets > 0 ? <Text style={styles.statUnit}> / {formatNumber(telemetry.totalSets)}</Text> : null}
+            </Text>
+          </View>
+          <View style={styles.statTile}>
+            <Text style={styles.statLabel}>VOLUMEN</Text>
+            <Text style={styles.statValue}>
+              {formatNumber(telemetry.volumeKg)}
+              <Text style={styles.statUnit}> kg</Text>
+            </Text>
+          </View>
+          <View style={[styles.statTile, telemetry.prCount > 0 ? styles.statTilePr : null]}>
+            <View style={styles.prLabelRow}>
+              {telemetry.prCount > 0 ? <Trophy color="#FCD34D" size={11} strokeWidth={2.4} /> : null}
+              <Text style={[styles.statLabel, telemetry.prCount > 0 ? styles.statLabelPr : null]}>RÉCORDS</Text>
+            </View>
+            <Text style={[styles.statValue, telemetry.prCount > 0 ? styles.statValuePr : null]}>
+              {formatNumber(telemetry.prCount)}
+            </Text>
+          </View>
+        </View>
+        {telemetry.totalSets > 0 ? <SessionProgressBar pct={telemetry.pct} /> : null}
+      </HeroCard>
+    );
+  }, [actions.renameWorkout, live, nameFocused, onNameBlur, onNameFocus, telemetry, workout]);
+
+  const footer = useMemo(
+    () => (
+      <View style={styles.footer}>
+        {state.exercises.length === 0 ? <Text style={styles.empty}>Añade el primer ejercicio para empezar.</Text> : null}
+        <Button title="Añadir ejercicios" variant="secondary" onPress={openAddPicker} />
+      </View>
+    ),
+    [openAddPicker, state.exercises.length],
+  );
 
   if (status !== 'ready' || !workout) {
     if (status === 'error') {
@@ -136,64 +214,6 @@ export const WorkoutDetailScreen = () => {
     return <SessionSkeleton top={insets.top} />;
   }
 
-  const header = (
-    <HeroCard accent="#4C73FF" accentOpacity={0.28} style={styles.hero}>
-      <Text style={styles.kicker}>{live ? 'SESIÓN EN CURSO' : weekdayDayMonth(workout.startedAt).toUpperCase()}</Text>
-      <TextInput
-        accessibilityLabel="Nombre del entreno"
-        value={workout.name}
-        onChangeText={actions.renameWorkout}
-        onFocus={() => setNameFocused(true)}
-        onBlur={() => {
-          setNameFocused(false);
-          void actions.flushAll();
-        }}
-        placeholder="Entreno"
-        placeholderTextColor={Colors.heroSubtle}
-        maxLength={60}
-        style={[styles.name, nameFocused ? styles.nameFocused : null]}
-      />
-      {workout.notes ? <Text style={styles.notes}>{workout.notes}</Text> : null}
-      <View style={styles.statsRow}>
-        <View style={styles.statTile}>
-          <Text style={styles.statLabel}>SERIES</Text>
-          <Text style={styles.statValue}>
-            {formatNumber(telemetry.setsDone)}
-            {telemetry.totalSets > 0 ? <Text style={styles.statUnit}> / {formatNumber(telemetry.totalSets)}</Text> : null}
-          </Text>
-        </View>
-        <View style={styles.statTile}>
-          <Text style={styles.statLabel}>VOLUMEN</Text>
-          <Text style={styles.statValue}>
-            {formatNumber(telemetry.volumeKg)}
-            <Text style={styles.statUnit}> kg</Text>
-          </Text>
-        </View>
-        <View style={[styles.statTile, telemetry.prCount > 0 ? styles.statTilePr : null]}>
-          <View style={styles.prLabelRow}>
-            {telemetry.prCount > 0 ? <Trophy color="#FCD34D" size={11} strokeWidth={2.4} /> : null}
-            <Text style={[styles.statLabel, telemetry.prCount > 0 ? styles.statLabelPr : null]}>RÉCORDS</Text>
-          </View>
-          <Text style={[styles.statValue, telemetry.prCount > 0 ? styles.statValuePr : null]}>
-            {formatNumber(telemetry.prCount)}
-          </Text>
-        </View>
-      </View>
-      {telemetry.totalSets > 0 ? (
-        <View style={styles.progressTrack}>
-          <View style={[styles.progressFill, { width: `${telemetry.pct}%` }]} />
-        </View>
-      ) : null}
-    </HeroCard>
-  );
-
-  const footer = (
-    <View style={styles.footer}>
-      {state.exercises.length === 0 ? <Text style={styles.empty}>Añade el primer ejercicio para empezar.</Text> : null}
-      <Button title="Añadir ejercicios" variant="secondary" onPress={openAddPicker} />
-    </View>
-  );
-
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
       {live ? (
@@ -207,17 +227,15 @@ export const WorkoutDetailScreen = () => {
         renderItem={renderItem}
         ListHeaderComponent={header}
         ListFooterComponent={footer}
-        contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 96 }]}
+        contentContainerStyle={contentStyle}
         keyboardShouldPersistTaps="handled"
         automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'}
         removeClippedSubviews={false}
       />
-      {live && rest.rest ? <RestBar rest={rest.rest} bottom={insets.bottom + Spacing.sm} onAdjust={rest.adjust} onSkip={rest.stop} /> : null}
       <SessionSheets
         flow={flow}
         state={state}
         live={live}
-        restSeconds={rest.seconds}
         onSaveMeta={actions.setWorkoutMeta}
         onSaveExerciseNotes={onSaveExerciseNotes}
       />
@@ -244,7 +262,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1.5,
     borderBottomColor: 'transparent',
   },
-  nameFocused: { borderBottomColor: '#4C73FF' },
+  nameFocused: { borderBottomColor: Colors.accentGlow },
   notes: { ...Type.caption, color: Colors.heroMuted },
   statsRow: { flexDirection: 'row', gap: 8, marginTop: 4 },
   statTile: {
@@ -268,7 +286,8 @@ const styles = StyleSheet.create({
   statValuePr: { color: '#FCD34D' },
   statUnit: { ...Type.caption, ...tabular, fontSize: 12, color: Colors.heroSubtle },
   progressTrack: { height: 4, borderRadius: 99, backgroundColor: 'rgba(255,255,255,0.12)', overflow: 'hidden', marginTop: 2 },
-  progressFill: { height: '100%', borderRadius: 99, backgroundColor: '#4C73FF' },
+  progressFill: { height: '100%', borderRadius: 99, backgroundColor: Colors.accentGlow },
+  progressFillDone: { backgroundColor: '#34D399' },
   footer: { gap: Spacing.md, paddingTop: Spacing.xs },
   empty: { ...Type.body, color: Colors.text3, textAlign: 'center', paddingVertical: Spacing.lg },
 });

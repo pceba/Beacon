@@ -22,7 +22,7 @@ import { WeekView } from './components/WeekView';
 import { usePlanData } from './hooks/usePlanData';
 import { useTaskActions } from './hooks/useTaskActions';
 import { planNavigationMachine } from './planNavigationMachine';
-import { creationDay, isPlanView, monthAt, periodRange, periodTitle, PlanView, weekAt } from './planPeriods';
+import { creationDay, isAnchorAtToday, isPlanView, monthAt, periodRange, periodTitle, PlanView, weekAt } from './planPeriods';
 
 const VIEW_KEY = 'lifepp_plan_view';
 
@@ -61,6 +61,7 @@ export const PlanScreen = () => {
   }, [monthIndex, origin, selected, view, weekIndex]);
   const range = useMemo(() => periodRange(view, anchor), [anchor, view]);
   const title = useMemo(() => periodTitle(view, anchor), [anchor, view]);
+  const atToday = useMemo(() => isAnchorAtToday(view, anchor, today), [anchor, today, view]);
   const data = usePlanData(range, view === 'day' || view === 'list');
 
   const persistView = useCallback((next: PlanView) => {
@@ -137,18 +138,20 @@ export const PlanScreen = () => {
   );
 
   const newDay = creationDay(view, anchor, selected);
-  const addEvent = () => {
+  const openAdd = useCallback(() => send({ type: 'OPEN_ADD' }), [send]);
+  const closeAdd = useCallback(() => send({ type: 'CLOSE_ADD' }), [send]);
+  const addEvent = useCallback(() => {
     send({ type: 'CLOSE_ADD' });
     navigation.navigate('EventDetailScreen', { date: newDay });
-  };
-  const addTask = () => {
+  }, [navigation, newDay, send]);
+  const addTask = useCallback(() => {
     send({ type: 'CLOSE_ADD' });
     navigation.navigate('AddTaskModal', { date: newDay });
-  };
+  }, [navigation, newDay, send]);
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top + Spacing.lg }]}>
-      <PlanHeader title={title} view={view} onView={changeView} onToday={goToday} onAdd={() => send({ type: 'OPEN_ADD' })} />
+      <PlanHeader title={title} view={view} isAtToday={atToday} onView={changeView} onToday={goToday} onAdd={openAdd} />
       {data.failed ? (
         <View style={styles.error}>
           <InlineError title="No se ha podido cargar el plan" body="Revisa la conexión y vuelve a intentarlo." onRetry={() => void data.refetch()} />
@@ -211,7 +214,7 @@ export const PlanScreen = () => {
         dayLabel={monthDay(fromKey(newDay))}
         onEvent={addEvent}
         onTask={addTask}
-        onClose={() => send({ type: 'CLOSE_ADD' })}
+        onClose={closeAdd}
       />
     </View>
   );

@@ -56,6 +56,6 @@ const styles = StyleSheet.create({
   rowPressed: { opacity: 0.72 },
   copy: { flex: 1, minWidth: 0, gap: 2 },
   name: { ...Type.bodyStrong, fontSize: 15, color: Colors.ink },
-  best: { ...tabular, fontFamily: 'Outfit_600SemiBold', fontSize: 13.5, color: Colors.text2 },
+  best: { ...tabular, fontFamily: 'Inter_600SemiBold', fontSize: 13.5, color: Colors.text2 },
   spark: { width: 76 },
 });

@@ -30,7 +30,7 @@ const KpiCell = memo(({ kpi, edge, bottom }: { kpi: Kpi; edge: boolean; bottom: 
   <View style={[styles.cell, edge ? styles.cellEdge : null, bottom ? styles.cellBottom : null]}>
     <View style={styles.metricLabel}>
       <View style={[styles.dot, { backgroundColor: kpi.color }]} />
-      <Text style={styles.metricName}>{kpi.label}</Text>
+      <Text numberOfLines={1} maxFontSizeMultiplier={1.25} style={styles.metricName}>{kpi.label}</Text>
     </View>
     {kpi.empty ? (
       <>
@@ -53,7 +53,9 @@ const KpiCell = memo(({ kpi, edge, bottom }: { kpi: Kpi; edge: boolean; bottom: 
               kpi.tone === 'up' ? styles.deltaUp : kpi.tone === 'down' ? styles.deltaDown : styles.deltaFlat,
             ]}
           >
-            <Text style={[styles.delta, insightsStyles[kpi.tone]]}>{kpi.delta}</Text>
+            <Text numberOfLines={1} maxFontSizeMultiplier={1.2} style={[styles.delta, insightsStyles[kpi.tone]]}>
+              {kpi.delta}
+            </Text>
           </View>
         ) : null}
       </>
@@ -87,10 +89,10 @@ const styles = StyleSheet.create({
   metricLabel: { flexDirection: 'row', alignItems: 'center', gap: 7 },
   dot: { width: 7, height: 7, borderRadius: 3.5 },
   metricName: { ...Type.label, color: Colors.text3 },
-  kpiValue: { ...tabular, fontFamily: 'Outfit_600SemiBold', fontSize: 27, lineHeight: 32, letterSpacing: -0.7, color: Colors.ink },
+  kpiValue: { ...tabular, fontFamily: 'Inter_600SemiBold', fontSize: 27, lineHeight: 32, letterSpacing: -0.7, color: Colors.ink },
   deltaPill: { alignSelf: 'flex-start', paddingHorizontal: 7, paddingVertical: 2, borderRadius: Radius.pill },
   deltaUp: { backgroundColor: Colors.successSoft },
   deltaDown: { backgroundColor: Colors.dangerSoft },
   deltaFlat: { backgroundColor: Colors.fill },
-  delta: { ...tabular, fontFamily: 'Outfit_600SemiBold', fontSize: 11.5, lineHeight: 15 },
+  delta: { ...tabular, fontFamily: 'Inter_600SemiBold', fontSize: 11.5, lineHeight: 15 },
 });

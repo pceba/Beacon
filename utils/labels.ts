@@ -13,36 +13,7 @@ export const weekdayName = (date: Date) => WEEKDAYS[date.getDay()];
 
 export const monthDay = (date: Date) => `${formatNumber(date.getDate())} de ${MONTHS[date.getMonth()]}`;
 
-export const weekdayHeading = (date: Date) =>
-  `${WEEKDAYS[date.getDay()]} ${formatNumber(date.getDate())} de ${MONTHS[date.getMonth()]}`;
-
 export const shortDay = (value: string | Date) => {
   const date = asDate(value);
   return `${formatNumber(date.getDate())} ${MONTHS_SHORT[date.getMonth()]}`;
 };
-
-export const longDay = (value: string | Date) => {
-  const date = asDate(value);
-  return `${formatNumber(date.getDate())} de ${MONTHS[date.getMonth()]} de ${date.getFullYear()}`;
-};
-
-const MEALS: Record<string, string> = {
-  breakfast: 'Desayuno',
-  lunch: 'Comida',
-  dinner: 'Cena',
-  snack: 'Snack',
-};
-
-const ENTRIES: Record<string, string> = {
-  sleep: 'Sueño',
-  workout: 'Entreno',
-  nutrition: 'Comida',
-  habit: 'Hábito',
-  journal: 'Diario',
-  task: 'Tarea',
-  note: 'Nota',
-};
-
-export const mealLabel = (type: string) => MEALS[type] ?? type;
-
-export const entryLabel = (type: string) => ENTRIES[type] ?? type;

@@ -66,5 +66,5 @@ const styles = StyleSheet.create({
     borderRadius: Radius.pill,
     backgroundColor: Colors.fill,
   },
-  meta: { ...Type.caption, fontSize: 12, ...tabular, color: Colors.text2, fontFamily: 'Outfit_600SemiBold' },
+  meta: { ...Type.caption, fontSize: 12, ...tabular, color: Colors.text2, fontFamily: 'Inter_600SemiBold' },
 });

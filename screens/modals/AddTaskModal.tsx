@@ -33,12 +33,6 @@ const PRIORITY_LABELS: Record<Task['priority'], string> = {
   high: 'Alta',
 };
 
-const PRIORITY_ACCENTS: Record<Task['priority'], string> = {
-  low: '#4C73FF',
-  medium: '#4C73FF',
-  high: '#4C73FF',
-};
-
 export const AddTaskModal = () => {
   const navigation = useNavigation();
   const route = useRoute<Route>();
@@ -167,13 +161,13 @@ export const AddTaskModal = () => {
         <FormSkeleton />
       ) : (
         <>
-          <HeroCard accent={PRIORITY_ACCENTS[priority]} accentOpacity={0.26} style={styles.hero}>
+          <HeroCard accent={Colors.accentGlow} accentOpacity={0.26} style={styles.hero}>
             <View style={styles.heroTop}>
               <View style={styles.heroBadge}>
-                <SquareCheck color={Colors.heroMuted} size={12} strokeWidth={2.3} />
-                <Text style={styles.heroBadgeText}>{scheduleSummary}</Text>
+                <SquareCheck color={Colors.accentHero} size={12} strokeWidth={2.3} />
+                <Text maxFontSizeMultiplier={1.25} style={styles.heroBadgeText}>{scheduleSummary}</Text>
               </View>
-              <Text style={styles.heroPriority}>Prioridad {PRIORITY_LABELS[priority].toLowerCase()}</Text>
+              <Text maxFontSizeMultiplier={1.25} style={styles.heroPriority}>Prioridad {PRIORITY_LABELS[priority].toLowerCase()}</Text>
             </View>
             <Text numberOfLines={2} style={styles.heroTitle}>
               {title.trim() || 'Tu próxima tarea'}
@@ -221,7 +215,7 @@ export const AddTaskModal = () => {
                     pressed ? styles.pressed : null,
                   ]}
                 >
-                  <Text style={[styles.quickChipText, option.active ? styles.quickChipTextOn : null]}>{option.label}</Text>
+                  <Text maxFontSizeMultiplier={1.2} style={[styles.quickChipText, option.active ? styles.quickChipTextOn : null]}>{option.label}</Text>
                 </Pressable>
               ))}
             </View>
@@ -255,7 +249,6 @@ export const AddTaskModal = () => {
 };
 
 const styles = StyleSheet.create({
-  loading: { marginTop: Spacing.xxl },
   hero: { padding: 16, gap: 8 },
   heroTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   heroBadge: {
@@ -269,7 +262,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Colors.heroBorder,
   },
-  heroBadgeText: { ...Type.caption, fontSize: 11.5, color: Colors.heroMuted, fontFamily: 'Outfit_600SemiBold' },
+  heroBadgeText: { ...Type.caption, fontSize: 11.5, color: Colors.heroMuted, fontFamily: 'Inter_600SemiBold' },
   heroPriority: { ...Type.caption, fontSize: 11.5, color: Colors.heroSubtle },
   heroTitle: { ...Type.headline, fontSize: 19, lineHeight: 25, color: Colors.heroText },
   scheduleCard: { gap: Spacing.md },
@@ -289,7 +282,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
   },
   quickChipOn: { backgroundColor: Colors.heroBg, borderColor: Colors.heroBg },
-  quickChipText: { ...Type.caption, fontSize: 13, color: Colors.text2, fontFamily: 'Outfit_600SemiBold' },
+  quickChipText: { ...Type.caption, fontSize: 13, color: Colors.text2, fontFamily: 'Inter_600SemiBold' },
   quickChipTextOn: { color: Colors.heroText },
   divider: { height: StyleSheet.hairlineWidth, backgroundColor: Colors.line },
   pressed: { opacity: 0.74, transform: [{ scale: 0.96 }] },

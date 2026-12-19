@@ -10,7 +10,7 @@ import {
   SetDraft,
   setValues,
 } from '../features/training/sessionReducer';
-import { durationMinutes, formatElapsed, formatRest, parseDecimal, sanitizeDecimal, toReps, toWeightKg } from '../features/training/numbers';
+import { durationMinutes, formatElapsed, parseDecimal, sanitizeDecimal, toReps, toWeightKg } from '../features/training/numbers';
 import { createWriteQueue } from '../features/training/writeQueue';
 
 const set = (id: string, weight: string, reps: string, completed = false, proposed = false): SetDraft => ({
@@ -44,10 +44,9 @@ describe('numbers', () => {
     expect(toReps('8,6')).toBe(9);
   });
 
-  it('formatea cronómetro, descanso y duración', () => {
+  it('formatea cronómetro y duración', () => {
     expect(formatElapsed(65)).toBe('01:05');
     expect(formatElapsed(3725)).toBe('1:02:05');
-    expect(formatRest(84)).toBe('1:24');
     const start = '2026-10-21T10:00:00.000Z';
     expect(durationMinutes(start, Date.parse(start) + 10_000)).toBe(1);
     expect(durationMinutes(start, Date.parse(start) + 52 * 60_000)).toBe(52);

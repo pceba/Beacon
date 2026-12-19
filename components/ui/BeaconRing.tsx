@@ -1,8 +1,11 @@
-import React, { memo, useId, useMemo } from 'react';
+import React, { memo, useEffect, useId, useMemo, useRef } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import Svg, { Defs, LinearGradient, Path, Stop } from 'react-native-svg';
 import { Check } from 'lucide-react-native';
+import { Colors } from '../../constants/colors';
 import { tabular } from '../../constants/typography';
+import { useReduceMotion } from '../../hooks/useReduceMotion';
 import { formatNumber } from '../../utils/format';
 
 type Props = {
@@ -45,6 +48,25 @@ export const BeaconRing = memo(
 
     const strokeUrl = complete ? `url(#${doneGrad})` : `url(#${activeGrad})`;
     const haloColor = complete ? '#34D399' : accentTo;
+    const reduce = useReduceMotion();
+    const prevDone = useRef(done);
+    const pulseScale = useSharedValue(0.94);
+    const pulseOpacity = useSharedValue(0);
+
+    useEffect(() => {
+      const increased = done > prevDone.current;
+      prevDone.current = done;
+      if (!increased || reduce || centerLabel) return;
+      pulseScale.value = 0.94;
+      pulseOpacity.value = 0.5;
+      pulseScale.value = withTiming(1.18, { duration: 480, easing: Easing.out(Easing.cubic) });
+      pulseOpacity.value = withTiming(0, { duration: 480, easing: Easing.out(Easing.cubic) });
+    }, [centerLabel, done, pulseOpacity, pulseScale, reduce]);
+
+    const pulseStyle = useAnimatedStyle(() => ({
+      opacity: pulseOpacity.value,
+      transform: [{ scale: pulseScale.value }],
+    }));
 
     return (
       <View
@@ -52,6 +74,19 @@ export const BeaconRing = memo(
         accessible
         accessibilityLabel={centerLabel ?? `${formatNumber(done)} de ${formatNumber(total)} hechos hoy`}
       >
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            styles.pulseRing,
+            {
+              width: size,
+              height: size,
+              borderRadius: size / 2,
+              borderColor: complete ? '#6EE7B7' : Colors.accentHero,
+            },
+            pulseStyle,
+          ]}
+        />
         <Svg width={size} height={size} viewBox="0 0 100 100">
           <Defs>
             <LinearGradient id={activeGrad} x1="0%" y1="0%" x2="100%" y2="100%">
@@ -107,10 +142,11 @@ export const BeaconRing = memo(
 );
 
 const styles = StyleSheet.create({
-  wrap: { alignItems: 'center', justifyContent: 'center' },
+  wrap: { alignItems: 'center', justifyContent: 'center', overflow: 'visible' },
+  pulseRing: { position: 'absolute', borderWidth: 2 },
   center: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center' },
   ratio: { flexDirection: 'row', alignItems: 'baseline' },
-  done: { ...tabular, fontFamily: 'Outfit_600SemiBold', fontSize: 20, lineHeight: 22, color: '#FFFFFF', letterSpacing: -0.4 },
-  total: { ...tabular, fontFamily: 'Outfit_500Medium', fontSize: 12, lineHeight: 16, color: 'rgba(255,255,255,0.48)' },
-  custom: { ...tabular, fontFamily: 'Outfit_600SemiBold', fontSize: 15, lineHeight: 18, color: '#FFFFFF', letterSpacing: -0.3 },
+  done: { ...tabular, fontFamily: 'Inter_600SemiBold', fontSize: 20, lineHeight: 22, color: '#FFFFFF', letterSpacing: -0.4 },
+  total: { ...tabular, fontFamily: 'Inter_500Medium', fontSize: 12, lineHeight: 16, color: 'rgba(255,255,255,0.48)' },
+  custom: { ...tabular, fontFamily: 'Inter_600SemiBold', fontSize: 15, lineHeight: 18, color: '#FFFFFF', letterSpacing: -0.3 },
 });

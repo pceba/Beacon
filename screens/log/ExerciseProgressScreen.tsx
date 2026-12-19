@@ -1,7 +1,8 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, Trophy } from 'lucide-react-native';
 import { ChartPoint, LineChart } from '../../components/charts/LineChart';
 import { Card } from '../../components/ui/Card';
@@ -12,20 +13,19 @@ import { SkeletonBlock } from '../../components/ui/Skeleton';
 import { Colors } from '../../constants/colors';
 import { Radius, Spacing } from '../../constants/spacing';
 import { Type, tabular } from '../../constants/typography';
-import { getCurrentUserId } from '../../services/authService';
-import { getStrengthEntries } from '../../services/workoutService';
+import { trainingQueries } from '../../features/training/trainingQueries';
 import { RootStackParamList } from '../../types/navigation';
-import { exerciseSummaries, ExerciseSummary, formatBestSet } from '../../utils/exerciseProgress';
+import { exerciseSummaries, formatBestSet, LoggedExercise } from '../../utils/exerciseProgress';
 import { formatFlexible, formatNumber } from '../../utils/format';
 import { shortDay } from '../../utils/labels';
 
 type Metric = 'e1rm' | 'weight';
 
-type LoadState =
-  | { phase: 'loading' }
-  | { phase: 'error' }
-  | { phase: 'empty' }
-  | { phase: 'ready'; summary: ExerciseSummary };
+const NO_ENTRIES: LoggedExercise[] = [];
+const METRIC_OPTIONS: Array<{ value: Metric; label: string }> = [
+  { value: 'e1rm', label: '1RM estimado' },
+  { value: 'weight', label: 'Peso máximo' },
+];
 
 const todayKey = () => new Date().toISOString().slice(0, 10);
 
@@ -35,44 +35,49 @@ export const ExerciseProgressScreen = () => {
   const route = useRoute<RouteProp<RootStackParamList, 'ExerciseProgressScreen'>>();
   const [metric, setMetric] = useState<Metric>('e1rm');
   const [inspected, setInspected] = useState<ChartPoint | null>(null);
-  const [loadState, setLoadState] = useState<LoadState>({ phase: 'loading' });
+  const strength = useQuery(trainingQueries.strength());
 
   const onSelectPoint = useCallback((point: ChartPoint | null) => setInspected(point), []);
+  const onChangeMetric = useCallback((next: Metric) => {
+    setInspected(null);
+    setMetric(next);
+  }, []);
+  const onRetry = useCallback(() => void strength.refetch(), [strength]);
 
-  const load = useCallback(async () => {
-    setLoadState({ phase: 'loading' });
-    try {
-      const userId = await getCurrentUserId();
-      const entries = await getStrengthEntries(userId);
-      const match = exerciseSummaries(entries).find((item) => item.key === route.params.exerciseKey) ?? null;
-      setLoadState(match ? { phase: 'ready', summary: match } : { phase: 'empty' });
-    } catch (error) {
-      console.error(error);
-      setLoadState({ phase: 'error' });
-    }
-  }, [route.params.exerciseKey]);
+  const entries = strength.data ?? NO_ENTRIES;
+  const summary = useMemo(
+    () => exerciseSummaries(entries).find((item) => item.key === route.params.exerciseKey) ?? null,
+    [entries, route.params.exerciseKey],
+  );
 
-  useEffect(() => {
-    void load();
-  }, [load]);
+  const phase = strength.isPending && !strength.data ? 'loading' : strength.isError && !strength.data ? 'error' : summary ? 'ready' : 'empty';
 
-  const summary = loadState.phase === 'ready' ? loadState.summary : null;
-  const plotted = (summary?.series ?? []).filter((session) => (metric === 'e1rm' ? session.e1rm : session.topWeight) != null);
-  const best = metric === 'e1rm' ? summary?.bestE1rm : summary?.bestWeight;
-  const markIndex = best ? plotted.findIndex((session) => session.date.slice(0, 10) === best.date && (metric === 'e1rm' ? session.e1rm : session.topWeight) === best.value) : -1;
-  const points: ChartPoint[] = plotted.map((session) => {
-    const value = (metric === 'e1rm' ? session.e1rm : session.topWeight) as number;
-    const when = shortDay(session.date);
-    return {
-      value,
-      tooltip: `${formatFlexible(value, 1)} kg · ${when}`,
-      accessibilityLabel: `${formatFlexible(value, 1)} kilogramos, ${when}`,
-    };
-  });
-  const endLabel = plotted.length && plotted[plotted.length - 1].date.slice(0, 10) === todayKey() ? 'hoy' : plotted.length ? shortDay(plotted[plotted.length - 1].date) : '';
+  const { plotted, best, markIndex, points, endLabel } = useMemo(() => {
+    const list = (summary?.series ?? []).filter((session) => (metric === 'e1rm' ? session.e1rm : session.topWeight) != null);
+    const top = metric === 'e1rm' ? summary?.bestE1rm : summary?.bestWeight;
+    const idx = top
+      ? list.findIndex((session) => session.date.slice(0, 10) === top.date && (metric === 'e1rm' ? session.e1rm : session.topWeight) === top.value)
+      : -1;
+    const chartPoints: ChartPoint[] = list.map((session) => {
+      const value = (metric === 'e1rm' ? session.e1rm : session.topWeight) as number;
+      const when = shortDay(session.date);
+      return {
+        value,
+        tooltip: `${formatFlexible(value, 1)} kg · ${when}`,
+        accessibilityLabel: `${formatFlexible(value, 1)} kilogramos, ${when}`,
+      };
+    });
+    const last = list.length && list[list.length - 1].date.slice(0, 10) === todayKey() ? 'hoy' : list.length ? shortDay(list[list.length - 1].date) : '';
+    return { plotted: list, best: top, markIndex: idx, points: chartPoints, endLabel: last };
+  }, [metric, summary]);
+
+  const contentStyle = useMemo(
+    () => [styles.content, { paddingTop: insets.top + Spacing.md, paddingBottom: insets.bottom + 36 }],
+    [insets.bottom, insets.top],
+  );
 
   return (
-    <ScrollView style={styles.screen} contentContainerStyle={[styles.content, { paddingTop: insets.top + Spacing.md, paddingBottom: insets.bottom + 36 }]}>
+    <ScrollView style={styles.screen} contentContainerStyle={contentStyle}>
       <HeroCard accent="#4C73FF" accentOpacity={0.26} style={styles.hero}>
         <Pressable
           accessibilityRole="button"
@@ -113,21 +118,10 @@ export const ExerciseProgressScreen = () => {
           </View>
         ) : null}
 
-        <Segmented
-          value={metric}
-          options={[
-            { value: 'e1rm', label: '1RM estimado' },
-            { value: 'weight', label: 'Peso máximo' },
-          ]}
-          onChange={(next) => {
-            setInspected(null);
-            setMetric(next);
-          }}
-          tone="dark"
-        />
+        <Segmented value={metric} options={METRIC_OPTIONS} onChange={onChangeMetric} tone="dark" />
       </HeroCard>
 
-      {loadState.phase === 'loading' ? (
+      {phase === 'loading' ? (
         <Card style={styles.skeletonCard}>
           <SkeletonBlock width="42%" height={18} />
           <SkeletonBlock width="100%" height={148} style={{ borderRadius: Radius.md }} />
@@ -135,10 +129,10 @@ export const ExerciseProgressScreen = () => {
           <SkeletonBlock width="100%" height={44} />
         </Card>
       ) : null}
-      {loadState.phase === 'error' ? (
-        <InlineError title="No se ha podido cargar el ejercicio" body="Revisa la conexión y vuelve a intentarlo." onRetry={() => void load()} />
+      {phase === 'error' ? (
+        <InlineError title="No se ha podido cargar el ejercicio" body="Revisa la conexión y vuelve a intentarlo." onRetry={onRetry} />
       ) : null}
-      {loadState.phase === 'empty' ? (
+      {phase === 'empty' ? (
         <Card>
           <Text style={styles.empty}>Este ejercicio aún no tiene dos sesiones con peso.</Text>
         </Card>
@@ -235,7 +229,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.heroBg,
   },
   inspectDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: Colors.workout },
-  inspectText: { ...Type.caption, ...tabular, fontSize: 12, color: Colors.heroText, fontFamily: 'Outfit_600SemiBold' },
+  inspectText: { ...Type.caption, ...tabular, fontSize: 12, color: Colors.heroText, fontFamily: 'Inter_600SemiBold' },
   chartNote: { ...Type.caption, fontSize: 12, color: Colors.text3 },
   session: {
     minHeight: 54,

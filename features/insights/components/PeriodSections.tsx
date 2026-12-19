@@ -28,8 +28,14 @@ export const HabitsSection = memo(({ data, period, onAction }: Props) => (
       <View style={styles.emptyWrap}>
         <Text style={shared.empty}>Aún no hay hábitos.</Text>
         {onAction ? (
-          <Pressable accessibilityRole="button" accessibilityLabel="Añadir hábito" hitSlop={8} onPress={onAction}>
-            <Text style={styles.link}>Añadir hábito</Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Añadir hábito"
+            hitSlop={6}
+            onPress={onAction}
+            style={({ pressed }) => [styles.actionPill, pressed ? styles.pressed : null]}
+          >
+            <Text style={styles.link}>Añadir</Text>
           </Pressable>
         ) : null}
       </View>
@@ -59,7 +65,13 @@ export const WeightSection = memo(({ data, onLog }: { data: Snapshot | null; onL
         ) : data?.weightPhrase ? (
           <Text style={[shared.metaStrong, shared[data.weightTone]]}>{data.weightPhrase}</Text>
         ) : onLog ? (
-          <Pressable accessibilityRole="button" accessibilityLabel="Registrar peso" hitSlop={8} onPress={onLog}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Registrar peso"
+            hitSlop={6}
+            onPress={onLog}
+            style={({ pressed }) => [styles.actionPill, pressed ? styles.pressed : null]}
+          >
             <Text style={styles.link}>Registrar</Text>
           </Pressable>
         ) : null}
@@ -70,7 +82,13 @@ export const WeightSection = memo(({ data, onLog }: { data: Snapshot | null; onL
           {shownValue != null ? <Text style={shared.unit}> kg</Text> : null}
         </Text>
         {data?.weightPhrase && onLog ? (
-          <Pressable accessibilityRole="button" accessibilityLabel="Registrar peso" hitSlop={8} onPress={onLog}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Registrar peso"
+            hitSlop={6}
+            onPress={onLog}
+            style={({ pressed }) => [styles.actionPill, pressed ? styles.pressed : null]}
+          >
             <Text style={styles.link}>Registrar</Text>
           </Pressable>
         ) : null}
@@ -114,8 +132,14 @@ export const TrainingSection = memo(({ data, period, onAction }: Props) => {
         <View style={styles.emptyWrap}>
           <Text style={shared.empty}>Aún no hay entrenos.</Text>
           {onAction ? (
-            <Pressable accessibilityRole="button" accessibilityLabel="Empezar entreno" hitSlop={8} onPress={onAction}>
-              <Text style={styles.link}>Empezar entreno</Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Empezar entreno"
+              hitSlop={6}
+              onPress={onAction}
+              style={({ pressed }) => [styles.actionPill, pressed ? styles.pressed : null]}
+            >
+              <Text style={styles.link}>Empezar</Text>
             </Pressable>
           ) : null}
         </View>
@@ -130,9 +154,18 @@ export const TrainingSection = memo(({ data, period, onAction }: Props) => {
 const styles = StyleSheet.create({
   historyLink: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: Colors.line },
   weightRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 12 },
-  weightValue: { ...tabular, fontFamily: 'Outfit_600SemiBold', fontSize: 30, lineHeight: 36, letterSpacing: -0.8, color: Colors.ink },
+  weightValue: { ...tabular, fontFamily: 'Inter_600SemiBold', fontSize: 30, lineHeight: 36, letterSpacing: -0.8, color: Colors.ink },
   emptyWrap: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
-  link: { ...Type.bodyStrong, fontSize: 14, color: Colors.accent },
+  actionPill: {
+    minHeight: 34,
+    paddingHorizontal: 12,
+    borderRadius: Radius.pill,
+    backgroundColor: Colors.accentSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pressed: { opacity: 0.74, transform: [{ scale: 0.96 }] },
+  link: { ...Type.bodyStrong, fontSize: 13.5, color: Colors.accent },
   inspectPill: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -144,5 +177,5 @@ const styles = StyleSheet.create({
     maxWidth: '72%',
   },
   inspectDot: { width: 6, height: 6, borderRadius: 3 },
-  inspectText: { ...Type.caption, ...tabular, fontSize: 12, color: Colors.heroText, fontFamily: 'Outfit_600SemiBold' },
+  inspectText: { ...Type.caption, ...tabular, fontSize: 12, color: Colors.heroText, fontFamily: 'Inter_600SemiBold' },
 });

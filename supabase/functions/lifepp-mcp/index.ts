@@ -332,6 +332,66 @@ const TOOLS = [
     },
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
   },
+  {
+    name: 'list_projects',
+    title: 'Listar proyectos',
+    description: 'Lista los proyectos del espacio de trabajo de Beacon (estilo Notion) con su id, estado y número de elementos.',
+    inputSchema: {
+      type: 'object',
+      properties: { status: { type: 'string', enum: ['active', 'paused', 'done', 'archived'] } },
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: true, openWorldHint: false },
+  },
+  {
+    name: 'get_project',
+    title: 'Ver proyecto',
+    description: 'Devuelve un proyecto completo con todos sus documentos, tareas, enlaces y entradas recibidas.',
+    inputSchema: {
+      type: 'object',
+      properties: { project_id: { type: 'string', description: 'id UUID del proyecto' } },
+      required: ['project_id'],
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: true, openWorldHint: false },
+  },
+  {
+    name: 'create_project',
+    title: 'Crear proyecto',
+    description: 'Crea un nuevo proyecto en Beacon.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        title: { type: 'string' },
+        summary: { type: 'string' },
+        status: { type: 'string', enum: ['active', 'paused', 'done', 'archived'] },
+      },
+      required: ['title'],
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+  },
+  {
+    name: 'add_project_item',
+    title: 'Añadir elemento a un proyecto',
+    description:
+      'Añade un documento (doc), tarea (task), enlace (link) o entrada externa (intake) a un proyecto concreto o a la bandeja (si project_id se omite).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        project_id: { type: 'string', description: 'id UUID del proyecto; si falta va a la bandeja' },
+        kind: { type: 'string', enum: ['doc', 'task', 'link', 'intake'] },
+        title: { type: 'string' },
+        content: { type: 'string' },
+        url: { type: 'string' },
+        source: { type: 'string', enum: ['manual', 'claude', 'webhook', 'github', 'notion', 'web'] },
+        tags: { type: 'array', items: { type: 'string' }, maxItems: 8 },
+      },
+      required: ['title'],
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+  },
 ];
 
 class RpcError extends Error {
@@ -569,6 +629,41 @@ const runTool = async (token: string, name: string, args: Json) => {
       if (!id || !UUID.test(id)) throw new RpcError('id no válido', 400);
       return await callRpc('mcp_delete_entry', { p_token: token, p_kind: kind, p_id: id });
     }
+    case 'list_projects': {
+      return await callRpc('mcp_list_projects', { p_token: token, p_status: str(args.status) ?? null });
+    }
+    case 'get_project': {
+      const id = str(args.project_id);
+      if (!id || !UUID.test(id)) throw new RpcError('project_id no válido', 400);
+      return await callRpc('mcp_get_project', { p_token: token, p_project_id: id });
+    }
+    case 'create_project': {
+      const title = str(args.title)?.trim();
+      if (!title) throw new RpcError('el proyecto necesita título', 400);
+      return await callRpc('mcp_create_project', {
+        p_token: token,
+        p_title: title,
+        p_summary: str(args.summary) ?? null,
+        p_status: str(args.status) ?? 'active',
+      });
+    }
+    case 'add_project_item': {
+      const title = str(args.title)?.trim();
+      if (!title) throw new RpcError('el elemento necesita título', 400);
+      const projectId = str(args.project_id);
+      if (projectId && !UUID.test(projectId)) throw new RpcError('project_id no válido', 400);
+      const tags = Array.isArray(args.tags) ? args.tags.filter((tag): tag is string => typeof tag === 'string').slice(0, 8) : [];
+      return await callRpc('mcp_add_project_item', {
+        p_token: token,
+        p_project_id: projectId ?? null,
+        p_kind: str(args.kind) ?? 'intake',
+        p_title: title,
+        p_content: str(args.content) ?? null,
+        p_url: str(args.url) ?? null,
+        p_source: str(args.source) ?? 'claude',
+        p_tags: tags,
+      });
+    }
     default:
       throw new RpcError(`Herramienta desconocida: ${name}`, 404);
   }
@@ -645,6 +740,24 @@ Deno.serve(async (request) => {
     payload = JSON.parse(raw);
   } catch {
     return httpJson(400, rpcError(null, -32700, 'Parse error'));
+  }
+
+  // Modo Webhook directo (?webhook=1) para n8n, Make, Zapier, GitHub o Atajos.
+  if (new URL(request.url).searchParams.get('webhook') === '1') {
+    if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+      return httpJson(400, { error: 'Se esperaba un objeto JSON' });
+    }
+    try {
+      const body = payload as Json;
+      const result = await runTool(token, 'add_project_item', {
+        ...body,
+        source: str(body.source) ?? 'webhook',
+      });
+      return httpJson(200, { ok: true, item: result });
+    } catch (error) {
+      const status = error instanceof RpcError ? error.status : 500;
+      return httpJson(status, { ok: false, error: error instanceof Error ? error.message : 'Error' });
+    }
   }
 
   const messages = (Array.isArray(payload) ? payload : [payload]).filter(

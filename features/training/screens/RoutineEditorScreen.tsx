@@ -205,7 +205,7 @@ const styles = StyleSheet.create({
   hero: { padding: 18, gap: 8 },
   heroTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   heroKicker: { ...Type.label, fontSize: 10, color: Colors.heroSubtle, letterSpacing: 1 },
-  heroMeta: { ...Type.caption, ...tabular, fontSize: 12, color: Colors.heroMuted, fontFamily: 'Outfit_600SemiBold' },
+  heroMeta: { ...Type.caption, ...tabular, fontSize: 12, color: Colors.heroMuted, fontFamily: 'Inter_600SemiBold' },
   name: {
     ...Type.headline,
     fontSize: 23,

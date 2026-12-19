@@ -18,6 +18,8 @@ export type Table =
   | 'nutrition_logs'
   | 'preferences'
   | 'profiles'
+  | 'project_items'
+  | 'projects'
   | 'sleep_logs'
   | 'tasks'
   | 'water_logs'

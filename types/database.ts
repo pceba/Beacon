@@ -186,10 +186,35 @@ export interface Goal {
   created_at: string;
 }
 
-export interface TimelineEntry {
+export type ProjectStatus = 'active' | 'paused' | 'done' | 'archived';
+export type ProjectItemKind = 'doc' | 'task' | 'link' | 'intake';
+export type ProjectItemStatus = 'todo' | 'doing' | 'done';
+export type ProjectItemSource = 'manual' | 'claude' | 'webhook' | 'github' | 'notion' | 'web';
+
+export interface Project {
   id: string;
-  type: 'sleep' | 'workout' | 'nutrition' | 'habit' | 'journal' | 'task' | 'note';
+  user_id: string;
   title: string;
-  subtitle?: string;
-  timestamp?: string;
+  summary: string | null;
+  status: ProjectStatus;
+  accent: string;
+  pinned: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ProjectItem {
+  id: string;
+  user_id: string;
+  project_id: string | null;
+  kind: ProjectItemKind;
+  title: string;
+  content: string | null;
+  url: string | null;
+  source: ProjectItemSource;
+  status: ProjectItemStatus;
+  tags: string[];
+  pinned: boolean;
+  created_at: string;
+  updated_at: string;
 }

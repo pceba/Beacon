@@ -132,13 +132,13 @@ export const AddNoteModal = () => {
         <FormSkeleton />
       ) : (
         <>
-          <HeroCard accent="#4C73FF" accentOpacity={0.24} style={styles.hero}>
+          <HeroCard accent={Colors.accentGlow} accentOpacity={0.24} style={styles.hero}>
             <View style={styles.heroRow}>
               <View style={styles.badge}>
-                <PenLine color="#93B4FF" size={12} strokeWidth={2.3} />
-                <Text style={styles.badgeText}>{noteId ? 'EDITANDO NOTA' : 'NOTA RÁPIDA'}</Text>
+                <PenLine color={Colors.accentHero} size={12} strokeWidth={2.3} />
+                <Text maxFontSizeMultiplier={1.2} style={styles.badgeText}>{noteId ? 'EDITANDO NOTA' : 'NOTA RÁPIDA'}</Text>
               </View>
-              <Text style={styles.count}>
+              <Text maxFontSizeMultiplier={1.2} style={styles.count}>
                 {wordCount === 1 ? '1 palabra' : `${formatNumber(wordCount)} palabras`}
               </Text>
             </View>
@@ -182,7 +182,6 @@ export const AddNoteModal = () => {
 };
 
 const styles = StyleSheet.create({
-  loading: { marginTop: Spacing.xxl },
   hero: { padding: 16, gap: 8 },
   heroRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   badge: {

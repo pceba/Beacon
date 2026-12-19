@@ -1,11 +1,11 @@
-import { format } from 'date-fns';
 import { supabase } from '../lib/supabase';
 import { MoodLog } from '../types/database';
+import { keyOf } from '../utils/dates';
 import { moodScale } from '../utils/mood';
 import { Range } from './range';
 
 export const getMoodLog = async (userId: string, date: Date): Promise<MoodLog | null> => {
-  const logDate = format(date, 'yyyy-MM-dd');
+  const logDate = keyOf(date);
   const { data, error } = await supabase.from('mood_logs').select('*').eq('user_id', userId).eq('log_date', logDate).maybeSingle();
   if (error) throw error;
   return (data as MoodLog | null) ?? null;

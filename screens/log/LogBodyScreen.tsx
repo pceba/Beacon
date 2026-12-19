@@ -140,14 +140,14 @@ export const LogBodyScreen = () => {
   return (
     <FormScreen title={metricId ? 'Editar peso' : 'Peso'} saveLabel="Guardar peso" onSave={onSubmit} loading={submission.submitting}>
       {latest?.weight_kg != null && !metricId ? (
-        <HeroCard accent="#4C73FF" accentOpacity={0.22} style={styles.hero}>
+        <HeroCard accent={Colors.accentGlow} accentOpacity={0.22} style={styles.hero}>
           <View style={styles.heroRow}>
             <View style={styles.heroBadge}>
-              <Scale color="#A5B4FC" size={13} strokeWidth={2.3} />
-              <Text style={styles.heroBadgeText}>Último · {shortDay(latest.date)}</Text>
+              <Scale color={Colors.accentHero} size={13} strokeWidth={2.3} />
+              <Text maxFontSizeMultiplier={1.25} style={styles.heroBadgeText}>Último · {shortDay(latest.date)}</Text>
             </View>
             {liveDiff != null && Math.abs(liveDiff) >= 0.05 ? (
-              <Text style={styles.heroDiff}>
+              <Text maxFontSizeMultiplier={1.25} style={styles.heroDiff}>
                 {liveDiff > 0 ? '+' : '−'}
                 {formatFlexible(Math.abs(liveDiff), 1)} kg
               </Text>
@@ -251,13 +251,35 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Colors.heroBorder,
   },
-  heroBadgeText: { ...Type.caption, fontSize: 11.5, color: Colors.heroMuted, fontFamily: 'Outfit_600SemiBold' },
-  heroDiff: { ...Type.caption, ...tabular, fontSize: 12.5, color: '#A5B4FC', fontFamily: 'Outfit_600SemiBold' },
+  heroBadgeText: { ...Type.caption, fontSize: 11.5, color: Colors.heroMuted, fontFamily: 'Inter_600SemiBold' },
+  heroDiff: { ...Type.caption, ...tabular, fontSize: 12.5, color: Colors.accentHero, fontFamily: 'Inter_600SemiBold' },
   heroWeight: { ...Type.headline, fontSize: 28, lineHeight: 32, ...tabular, color: Colors.heroText },
-  inputCard: { gap: Spacing.sm },
-  weightRow: { flexDirection: 'row', alignItems: 'baseline', gap: Spacing.sm },
-  display: { ...Type.display, ...tabular, fontSize: 44, lineHeight: 50, color: Colors.ink, minHeight: 56, flex: 1 },
-  unit: { ...Type.headline, color: Colors.text3 },
+  inputCard: { gap: Spacing.md },
+  weightRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'center',
+    gap: Spacing.sm,
+    backgroundColor: Colors.fill,
+    borderRadius: Radius.md,
+    borderWidth: 1,
+    borderColor: Colors.hairline,
+    paddingHorizontal: Spacing.lg,
+    paddingVertical: Spacing.sm,
+  },
+  display: {
+    ...Type.display,
+    ...tabular,
+    fontSize: 42,
+    lineHeight: 48,
+    color: Colors.ink,
+    minHeight: 54,
+    minWidth: 0,
+    flex: 1,
+    textAlign: 'center',
+    paddingHorizontal: 4,
+  },
+  unit: { ...Type.headline, color: Colors.text3, flexShrink: 0 },
   error: { ...Type.caption, color: Colors.danger },
   dateRow: {
     minHeight: 54,

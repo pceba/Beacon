@@ -1,6 +1,6 @@
-const fontRegular = 'Outfit_400Regular';
-const fontMedium = 'Outfit_500Medium';
-const fontBold = 'Outfit_600SemiBold';
+const fontRegular = 'Inter_400Regular';
+const fontMedium = 'Inter_500Medium';
+const fontBold = 'Inter_600SemiBold';
 
 export const Typography = {
   fontRegular,

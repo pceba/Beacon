@@ -234,7 +234,6 @@ export const EventDetailScreen = () => {
 };
 
 const styles = StyleSheet.create({
-  loading: { marginTop: Spacing.xxl },
   row: { minHeight: 60, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.md },
   divider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: Colors.line },
   rowLabel: { ...Type.body, color: Colors.ink },

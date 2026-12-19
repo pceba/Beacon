@@ -84,7 +84,7 @@ export const finishWorkout = async (userId: string, workoutId: string, plan: Fin
 };
 
 // Crea el entreno y sus ejercicios y series en tres peticiones. Si algo falla, lo deshace.
-export const createWorkoutWithExercises = async (
+const createWorkoutWithExercises = async (
   userId: string,
   meta: { name: string; notes: string | null; template_id?: string | null },
   items: ExerciseWithSets[],

@@ -30,6 +30,8 @@ const COLUMNS: Record<string, string[]> = {
   tasks: ['id', 'user_id', 'title', 'description', 'deadline', 'completed', 'priority', 'created_at'],
   events: ['id', 'user_id', 'title', 'description', 'event_date', 'event_time', 'end_time', 'location', 'created_at'],
   goals: ['id', 'user_id', 'metric_type', 'target_value', 'period', 'created_at'],
+  projects: ['id', 'user_id', 'title', 'summary', 'status', 'accent', 'pinned', 'created_at', 'updated_at'],
+  project_items: ['id', 'user_id', 'project_id', 'kind', 'title', 'content', 'url', 'source', 'status', 'tags', 'pinned', 'created_at', 'updated_at'],
   workout_exercises: ['id', 'workout_id', 'exercise_name', 'order_index', 'notes'],
   workout_template_exercises: [
     'id', 'template_id', 'exercise_name', 'order_index', 'default_sets', 'default_reps', 'default_weight_kg',
@@ -57,10 +59,10 @@ const upload = async (table: string, payloads: Row[], conflict: string) => {
   return !error;
 };
 
-const flush = async (userId: string) => {
+const flush = async (userId: string): Promise<boolean> => {
   const db = await readLocalDb();
   const tables = Object.keys(db).filter((table) => COLUMNS[table] && (db[table]?.length ?? 0) > 0);
-  if (tables.length === 0) return;
+  if (tables.length === 0) return false;
 
   // Las versiones antiguas generaban ids "local-..." cuando no había crypto.randomUUID;
   // en Postgres son UUID, así que se cambian (también en las referencias).
@@ -70,6 +72,8 @@ const flush = async (userId: string) => {
       if (!isUuid(row.id)) remap.set(row.id, uuid());
     }
   }
+
+  let uploadedAny = false;
 
   for (const table of ORDER) {
     const rows = db[table];
@@ -95,7 +99,9 @@ const flush = async (userId: string) => {
     const groups = new Map<string, number[]>();
     payloads.forEach((payload, index) => {
       const signature = Object.keys(payload).sort().join(',');
-      groups.set(signature, [...(groups.get(signature) ?? []), index]);
+      const list = groups.get(signature);
+      if (list) list.push(index);
+      else groups.set(signature, [index]);
     });
 
     // Si un lote falla se reintenta fila a fila para no bloquear el resto.
@@ -113,13 +119,19 @@ const flush = async (userId: string) => {
       }
     }
 
-    await removeLocalRows(table, uploaded);
+    if (uploaded.length > 0) {
+      uploadedAny = true;
+      await removeLocalRows(table, uploaded);
+    }
   }
+  return uploadedAny;
 };
 
 export const flushLocalData = (userId: string) => {
   running ??= flush(userId)
-    .then(() => invalidateAll())
+    .then((uploadedAny) => {
+      if (uploadedAny) return invalidateAll();
+    })
     .catch((error) => console.error('No se han podido subir los datos locales', error))
     .finally(() => {
       running = null;

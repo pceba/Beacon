@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useState } from 'react';
+import React, { memo, useEffect, useId, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, { Easing, useAnimatedProps, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 import Svg, { Defs, Line, LinearGradient, Path, Rect, Stop, Text as SvgText } from 'react-native-svg';
@@ -47,7 +47,7 @@ const niceMax = (value: number) => {
 
 const tickLabel = (value: number) => (Number.isInteger(value) ? String(value) : formatFlexible(value, 1));
 
-const BarShape = ({
+const BarShape = memo(({
   x0,
   x1,
   top,
@@ -89,9 +89,9 @@ const BarShape = ({
   });
 
   return <AnimatedPath animatedProps={animatedProps} fill={fill} fillOpacity={opacity} />;
-};
+});
 
-export const ColumnChart = ({
+export const ColumnChart = memo(({
   bars,
   color,
   goal,
@@ -172,7 +172,7 @@ export const ColumnChart = ({
               return (
                 <React.Fragment key={tick}>
                   <Line x1={0} x2={plot} y1={y} y2={y} stroke={Colors.line} strokeDasharray={tick === 0 ? undefined : '3 4'} strokeWidth={1} />
-                  <SvgText x={width - 2} y={y + 4} textAnchor="end" fontSize={11} fill={Colors.text4} fontFamily="Outfit_400Regular">
+                  <SvgText x={width - 2} y={y + 4} textAnchor="end" fontSize={11} fill={Colors.text4} fontFamily="Inter_400Regular">
                     {tickLabel(tick)}
                   </SvgText>
                 </React.Fragment>
@@ -181,7 +181,7 @@ export const ColumnChart = ({
             {goalY != null && goalLabel ? (
               <>
                 <Line x1={0} x2={plot} y1={goalY} y2={goalY} stroke={color} strokeDasharray="4 4" strokeOpacity={0.55} strokeWidth={1.2} />
-                <SvgText x={width - 2} y={goalY + 4} textAnchor="end" fontSize={11} fontWeight="600" fill={color} fontFamily="Outfit_600SemiBold">
+                <SvgText x={width - 2} y={goalY + 4} textAnchor="end" fontSize={11} fontWeight="600" fill={color} fontFamily="Inter_600SemiBold">
                   {goalLabel}
                 </SvgText>
               </>
@@ -220,7 +220,7 @@ export const ColumnChart = ({
                   fontSize={12}
                   fontWeight="600"
                   fill={isSelected ? color : bar.bold ? Colors.ink : Colors.text3}
-                  fontFamily="Outfit_600SemiBold"
+                  fontFamily="Inter_600SemiBold"
                 >
                   {bar.label}
                 </SvgText>
@@ -260,7 +260,7 @@ export const ColumnChart = ({
       )}
     </View>
   );
-};
+});
 
 const styles = StyleSheet.create({
   wrap: { minHeight: HEIGHT },
@@ -280,5 +280,5 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     ...heroShadow,
   },
-  tipText: { ...tabular, color: Colors.heroText, fontFamily: 'Outfit_600SemiBold', fontSize: 12 },
+  tipText: { ...tabular, color: Colors.heroText, fontFamily: 'Inter_600SemiBold', fontSize: 12 },
 });

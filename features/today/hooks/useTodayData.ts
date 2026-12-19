@@ -123,7 +123,7 @@ export const useTodayData = () => {
     });
   }, [habitLogs, habits, todayKey]);
 
-  const habitsDone = habitItems.filter((item) => item.done).length;
+  const habitsDone = useMemo(() => habitItems.filter((item) => item.done).length, [habitItems]);
 
   const todayOpenTasks = useMemo(
     () => openTasks.filter((task) => !task.deadline || task.deadline.slice(0, 10) <= todayKey),
@@ -157,7 +157,10 @@ export const useTodayData = () => {
     [calories, habitItems, moved, openTasks, prefs.sleepHours, prefs.waterMl, sleep, todayKey, waterMl],
   );
 
-  const checks = [waterMl >= prefs.waterMl, sleep >= prefs.sleepHours, moved, calories > 0, ...habitItems.map((item) => item.done)];
+  const { doneCount, checkCount } = useMemo(() => {
+    const core = Number(waterMl >= prefs.waterMl) + Number(sleep >= prefs.sleepHours) + Number(moved) + Number(calories > 0);
+    return { doneCount: core + habitsDone, checkCount: 4 + habitItems.length };
+  }, [calories, habitItems.length, habitsDone, moved, prefs.sleepHours, prefs.waterMl, sleep, waterMl]);
 
   return {
     todayKey,
@@ -176,7 +179,7 @@ export const useTodayData = () => {
     habitsDone,
     tasks,
     brief,
-    doneCount: checks.filter(Boolean).length,
-    checkCount: checks.length,
+    doneCount,
+    checkCount,
   };
 };

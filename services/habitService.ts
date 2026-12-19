@@ -1,6 +1,6 @@
-import { format } from 'date-fns';
 import { supabase } from '../lib/supabase';
 import { Habit, HabitLog } from '../types/database';
+import { keyOf } from '../utils/dates';
 import { Range } from './range';
 
 export const getHabits = async (userId: string): Promise<Habit[]> => {
@@ -63,7 +63,7 @@ const logHabit = async (
 };
 
 export const toggleHabit = async (userId: string, habitId: string, date: Date): Promise<HabitLog> => {
-  const logDate = format(date, 'yyyy-MM-dd');
+  const logDate = keyOf(date);
   const { data: existing, error: existingError } = await supabase
     .from('habit_logs')
     .select('*')

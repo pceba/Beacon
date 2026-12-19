@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { KeyboardTypeOptions, Platform, StyleSheet, Text, TextInput, TextStyle, View } from 'react-native';
 import { Colors } from '../../constants/colors';
-import { Radius, Spacing } from '../../constants/spacing';
+import { Radius } from '../../constants/spacing';
 import { Type } from '../../constants/typography';
 
 type Props = {

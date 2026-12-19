@@ -1,9 +1,10 @@
-import React, { memo, useCallback, useMemo, useRef, useState } from 'react';
+import React, { memo, useCallback, useMemo, useRef } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Colors } from '../../../constants/colors';
 import { cardShadow, Radius, Spacing, tabClearance } from '../../../constants/spacing';
 import { Type, tabular } from '../../../constants/typography';
+import { useRefresh } from '../../../hooks/useRefresh';
 import { WEEKDAY_LETTERS, fromKey, keyOf } from '../../../utils/dates';
 import { formatNumber } from '../../../utils/format';
 import { weekdayName } from '../../../utils/labels';
@@ -35,7 +36,7 @@ const WeekPage = memo(({ page, todayDate, buckets, today, bottomClearance, nowMi
   const days = useMemo(() => weekDays(weekAt(page, todayDate)).map((date) => ({ date, key: keyOf(date) })), [page, todayDate]);
   const scroll = useRef<ScrollView>(null);
   const placedOnce = useRef(false);
-  const [refreshing, setRefreshing] = useState(false);
+  const { refreshing, onRefresh: refresh } = useRefresh(onRefresh);
   const hasLane = days.some(({ key }) => allDayLane(buckets.get(key)).items.length > 0);
 
   // Al abrir, una hora antes de ahora. En web el scroll ignora scrollTo hasta el frame siguiente al layout.
@@ -46,16 +47,6 @@ const WeekPage = memo(({ page, todayDate, buckets, today, bottomClearance, nowMi
     const y = Math.max(0, (now.getHours() - 1 + now.getMinutes() / 60) * HOUR_HEIGHT);
     requestAnimationFrame(() => scroll.current?.scrollTo({ y, animated: false }));
   }, []);
-
-  const refresh = useCallback(async () => {
-    if (!onRefresh) return;
-    setRefreshing(true);
-    try {
-      await onRefresh();
-    } finally {
-      setRefreshing(false);
-    }
-  }, [onRefresh]);
 
   return (
     <View style={styles.page}>
@@ -97,7 +88,7 @@ const WeekPage = memo(({ page, todayDate, buckets, today, bottomClearance, nowMi
           onLayout={onLayout}
           showsVerticalScrollIndicator={false}
           contentContainerStyle={[styles.scroll, { paddingBottom: bottomClearance }]}
-          refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} tintColor={Colors.ink} /> : undefined}
+          refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={Colors.ink} /> : undefined}
         >
           <View style={styles.grid}>
             <HourLines from={0} to={24} />

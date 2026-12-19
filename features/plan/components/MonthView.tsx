@@ -1,7 +1,8 @@
 import React, { memo, useCallback, useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Colors } from '../../../constants/colors';
-import { cardShadow, Radius, Spacing } from '../../../constants/spacing';
+import { cardShadow, Radius, Spacing, tabClearance } from '../../../constants/spacing';
 import { Type, tabular } from '../../../constants/typography';
 import { DayBucket, monthGrid } from '../calendarLayout';
 import { dayMarks, Mark, MONTH_PAGES, monthAt } from '../planPeriods';
@@ -58,14 +59,14 @@ type PageProps = {
   onDay: (dayKey: string) => void;
 };
 
-const MonthPage = memo(({ page, todayDate, buckets, today, selected, onDay }: PageProps) => {
+const MonthPage = memo(({ page, todayDate, buckets, today, selected, bottomClearance, onDay }: PageProps & { bottomClearance: number }) => {
   const month = useMemo(() => monthAt(page, todayDate), [page, todayDate]);
   const rows = useMemo(() => {
     const days = monthGrid(month);
     return Array.from({ length: 6 }, (_, row) => days.slice(row * 7, row * 7 + 7));
   }, [month]);
   return (
-    <View style={styles.page}>
+    <View style={[styles.page, { paddingBottom: bottomClearance }]}>
       <View style={styles.card}>
         {rows.map((row, rowIndex) => (
           <View key={keyOf(row[0])} style={[styles.row, rowIndex === 0 ? styles.rowFirst : null]}>
@@ -103,9 +104,13 @@ type Props = {
 };
 
 export const MonthView = ({ index, todayDate, buckets, today, selected, onIndexChange, onDay }: Props) => {
+  const insets = useSafeAreaInsets();
+  const bottomClearance = tabClearance(insets.bottom);
   const renderPage = useCallback(
-    (page: number) => <MonthPage page={page} todayDate={todayDate} buckets={buckets} today={today} selected={selected} onDay={onDay} />,
-    [buckets, onDay, selected, today, todayDate],
+    (page: number) => (
+      <MonthPage page={page} todayDate={todayDate} buckets={buckets} today={today} selected={selected} bottomClearance={bottomClearance} onDay={onDay} />
+    ),
+    [bottomClearance, buckets, onDay, selected, today, todayDate],
   );
   return (
     <View style={styles.root}>

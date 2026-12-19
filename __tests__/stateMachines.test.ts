@@ -2,7 +2,6 @@ import { emailCodeMachine, initialEmailCodeState, transitionEmailCode } from '..
 import { initialSheetLifecycle, stepSheetLifecycle } from '../components/ui/sheet/sheetLifecycleMachine';
 import { initialToastState, transitionToast } from '../components/ui/toastMachine';
 import { initialPlanNavState, transitionPlanNav } from '../features/plan/planNavigationMachine';
-import { initialRestTimerState, REST_DEFAULT, restDurationOf, transitionRestTimer } from '../features/training/restTimerMachine';
 import { initialSessionFlowState, isSessionFlowBusy, transitionSessionFlow } from '../features/training/sessionFlowMachine';
 import { initialConnectorState, transitionConnector } from '../screens/modals/settingsMachine';
 import { fromKey } from '../utils/dates';
@@ -191,32 +190,6 @@ describe('sessionFlowMachine', () => {
     const summary = { durationMinutes: 45, volumeKg: 2400, setsDone: 12, prs: [] };
     state = transitionSessionFlow(state, { type: 'FINISH_OK', summary });
     expect(state).toEqual({ phase: 'summary', summary });
-  });
-});
-
-describe('restTimerMachine', () => {
-  it('avanza idle -> running -> finished -> idle y soporta ajustes y desactivación', () => {
-    let state = initialRestTimerState();
-    expect(restDurationOf(state)).toBe(REST_DEFAULT);
-
-    state = transitionRestTimer(state, { type: 'START', now: 1000 });
-    expect(state).toEqual({ phase: 'running', durationSeconds: 90, endsAt: 91_000, total: 90 });
-
-    state = transitionRestTimer(state, { type: 'ADJUST', deltaSeconds: -15, now: 10_000 });
-    expect(state).toEqual({ phase: 'running', durationSeconds: 75, endsAt: 76_000, total: 75 });
-
-    // Si el ajuste lleva el fin por debajo de `now`, pasa directamente a `finished`.
-    state = transitionRestTimer(state, { type: 'ADJUST', deltaSeconds: -15, now: 70_000 });
-    expect(state).toEqual({ phase: 'finished', durationSeconds: 60 });
-
-    state = transitionRestTimer(state, { type: 'EXPIRE_DONE' });
-    expect(state).toEqual({ phase: 'idle', durationSeconds: 60 });
-
-    state = transitionRestTimer(state, { type: 'TOGGLE_ENABLED' });
-    expect(state).toEqual({ phase: 'disabled' });
-    expect(restDurationOf(state)).toBe(0);
-    // Arrancar estando desactivado no hace nada.
-    expect(transitionRestTimer(state, { type: 'START', now: 100_000 })).toBe(state);
   });
 });
 

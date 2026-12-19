@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import { useQuery } from '@tanstack/react-query';
 import { Check, Moon } from 'lucide-react-native';
@@ -10,8 +11,10 @@ import { Segmented } from '../../components/ui/Segmented';
 import { TextField } from '../../components/ui/TextField';
 import { TimePill } from '../../components/ui/TimePill';
 import { Colors } from '../../constants/colors';
+import { Motion } from '../../constants/motion';
 import { Radius, Spacing } from '../../constants/spacing';
 import { Type, tabular } from '../../constants/typography';
+import { useReduceMotion } from '../../hooks/useReduceMotion';
 import { todayQueries } from '../../features/today/todayQueries';
 import { success } from '../../lib/haptics';
 import { useSubmission } from '../../lib/machine';
@@ -87,8 +90,16 @@ export const LogSleepScreen = () => {
     return (end - start) / 60;
   }, [bed, wake]);
 
+  const reduce = useReduceMotion();
   const metGoal = hours >= sleepGoal;
   const pct = Math.min(100, Math.round((hours / Math.max(sleepGoal, 0.5)) * 100));
+  const barProgress = useSharedValue(pct);
+
+  useEffect(() => {
+    barProgress.value = reduce ? pct : withSpring(pct, Motion.springBar);
+  }, [barProgress, pct, reduce]);
+
+  const fillStyle = useAnimatedStyle(() => ({ width: `${barProgress.value}%` }));
 
   const onSubmit = () =>
     submission.run(async () => {
@@ -116,26 +127,26 @@ export const LogSleepScreen = () => {
 
   return (
     <FormScreen title="Sueño" saveLabel="Guardar sueño" onSave={() => void onSubmit()} loading={submission.submitting}>
-      <HeroCard accent={metGoal ? '#10B981' : '#4C73FF'} accentOpacity={0.28} style={styles.hero}>
+      <HeroCard accent={metGoal ? '#10B981' : Colors.accentGlow} accentOpacity={0.28} style={styles.hero}>
         <View style={styles.heroTop}>
           <View style={styles.windowPill}>
-            <Moon color="#93B4FF" size={12} strokeWidth={2.4} />
-            <Text style={styles.windowText}>
+            <Moon color={Colors.accentHero} size={12} strokeWidth={2.4} />
+            <Text maxFontSizeMultiplier={1.25} style={styles.windowText}>
               {bed} → {wake}
             </Text>
           </View>
           {metGoal ? (
             <View style={styles.metPill}>
               <Check color="#6EE7B7" size={12} strokeWidth={2.8} />
-              <Text style={styles.metText}>Cumplido</Text>
+              <Text maxFontSizeMultiplier={1.25} style={styles.metText}>Cumplido</Text>
             </View>
           ) : null}
         </View>
         <Text style={styles.duration}>{formatDuration(hours)}</Text>
         <View style={styles.goalBlock}>
-          <Text style={styles.goalText}>Objetivo: {formatHours(sleepGoal)}</Text>
+          <Text maxFontSizeMultiplier={1.25} style={styles.goalText}>Objetivo: {formatHours(sleepGoal)}</Text>
           <View style={styles.track}>
-            <View style={[styles.fill, { width: `${pct}%`, backgroundColor: metGoal ? '#34D399' : '#4C73FF' }]} />
+            <Animated.View style={[styles.fill, { backgroundColor: metGoal ? '#34D399' : Colors.accentGlow }, fillStyle]} />
           </View>
         </View>
       </HeroCard>
@@ -196,7 +207,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Colors.heroBorder,
   },
-  windowText: { ...Type.caption, ...tabular, fontSize: 12, color: Colors.heroMuted, fontFamily: 'Outfit_600SemiBold' },
+  windowText: { ...Type.caption, ...tabular, fontSize: 12, color: Colors.heroMuted, fontFamily: 'Inter_600SemiBold' },
   metPill: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -208,7 +219,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: 'rgba(110, 231, 183, 0.30)',
   },
-  metText: { ...Type.caption, fontSize: 12, color: '#A7F3D0', fontFamily: 'Outfit_600SemiBold' },
+  metText: { ...Type.caption, fontSize: 12, color: '#A7F3D0', fontFamily: 'Inter_600SemiBold' },
   duration: { ...Type.display, ...tabular, fontSize: 38, lineHeight: 44, letterSpacing: -1, color: Colors.heroText },
   goalBlock: { gap: 7 },
   goalText: { ...Type.caption, ...tabular, fontSize: 12.5, color: Colors.heroMuted },

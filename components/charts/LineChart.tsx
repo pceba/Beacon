@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useState } from 'react';
+import React, { memo, useEffect, useId, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Defs, Line, LinearGradient, Path, Stop, Text as SvgText } from 'react-native-svg';
 import { Colors } from '../../constants/colors';
@@ -55,7 +55,7 @@ const smoothCurve = (pts: Array<{ x: number; y: number }>) => {
   return d;
 };
 
-export const LineChart = ({
+export const LineChart = memo(({
   points,
   startLabel,
   endLabel,
@@ -75,19 +75,19 @@ export const LineChart = ({
     onSelect?.(null, null);
   }, [endLabel, onSelect, points.length, startLabel]);
 
-  const values = points.map((point) => point.value);
-  const { min, max } = values.length ? bounds(values) : { min: 0, max: 1 };
-  const plotRight = Math.max(width - GUTTER, PAD + 8);
-  const yOf = (value: number) => TOP + ((max - value) / Math.max(max - min, 1)) * (BASE - TOP);
-  const xOf = (index: number) => {
-    const inner = Math.max(plotRight - PAD - 16, 1);
-    if (points.length <= 1) return PAD + 8;
-    return PAD + 8 + (index / (points.length - 1)) * inner;
-  };
-  const plotted = points.map((point, index) => ({ ...point, x: xOf(index), y: yOf(point.value) }));
-  const line = smoothCurve(plotted);
-  const area = line ? `${line} L${plotted[plotted.length - 1].x.toFixed(1)} ${BASE} L${plotted[0].x.toFixed(1)} ${BASE} Z` : '';
-  const ticks = max - min <= 4 ? Array.from({ length: max - min + 1 }, (_, index) => min + index) : [min, Math.round((min + max) / 2), max];
+  const { plotRight, yOf, plotted, line, area, ticks } = useMemo(() => {
+    const values = points.map((point) => point.value);
+    const { min, max } = values.length ? bounds(values) : { min: 0, max: 1 };
+    const right = Math.max(width - GUTTER, PAD + 8);
+    const yFn = (value: number) => TOP + ((max - value) / Math.max(max - min, 1)) * (BASE - TOP);
+    const inner = Math.max(right - PAD - 16, 1);
+    const xFn = (index: number) => (points.length <= 1 ? PAD + 8 : PAD + 8 + (index / (points.length - 1)) * inner);
+    const pts = points.map((point, index) => ({ ...point, x: xFn(index), y: yFn(point.value) }));
+    const curve = smoothCurve(pts);
+    const fillArea = curve ? `${curve} L${pts[pts.length - 1].x.toFixed(1)} ${BASE} L${pts[0].x.toFixed(1)} ${BASE} Z` : '';
+    const yTicks = max - min <= 4 ? Array.from({ length: max - min + 1 }, (_, index) => min + index) : [min, Math.round((min + max) / 2), max];
+    return { plotRight: right, yOf: yFn, plotted: pts, line: curve, area: fillArea, ticks: yTicks };
+  }, [points, width]);
 
   const choose = (index: number) => {
     const point = points[index];
@@ -120,7 +120,7 @@ export const LineChart = ({
             {ticks.map((tick) => (
               <React.Fragment key={tick}>
                 <Line x1={0} x2={plotRight} y1={yOf(tick)} y2={yOf(tick)} stroke={Colors.line} strokeDasharray="3 4" strokeWidth={1} />
-                <SvgText x={width - 2} y={yOf(tick) + 4} textAnchor="end" fontSize={11} fill={Colors.text4} fontFamily="Outfit_400Regular">
+                <SvgText x={width - 2} y={yOf(tick) + 4} textAnchor="end" fontSize={11} fill={Colors.text4} fontFamily="Inter_400Regular">
                   {String(tick)}
                 </SvgText>
               </React.Fragment>
@@ -171,17 +171,17 @@ export const LineChart = ({
                     fontSize={11}
                     fontWeight="600"
                     fill={Colors.workout}
-                    fontFamily="Outfit_600SemiBold"
+                    fontFamily="Inter_600SemiBold"
                   >
                     {markLabel}
                   </SvgText>
                 ) : null}
               </>
             ) : null}
-            <SvgText x={plotted[0].x} y={140} fontSize={11} fill={Colors.text4} fontFamily="Outfit_400Regular">
+            <SvgText x={plotted[0].x} y={140} fontSize={11} fill={Colors.text4} fontFamily="Inter_400Regular">
               {startLabel}
             </SvgText>
-            <SvgText x={plotted[plotted.length - 1].x} y={140} textAnchor="end" fontSize={11} fill={Colors.text4} fontFamily="Outfit_400Regular">
+            <SvgText x={plotted[plotted.length - 1].x} y={140} textAnchor="end" fontSize={11} fill={Colors.text4} fontFamily="Inter_400Regular">
               {endLabel}
             </SvgText>
           </Svg>
@@ -222,7 +222,7 @@ export const LineChart = ({
       )}
     </View>
   );
-};
+});
 
 const styles = StyleSheet.create({
   wrap: { minHeight: HEIGHT },
@@ -240,5 +240,5 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     ...heroShadow,
   },
-  tipText: { ...tabular, color: Colors.heroText, fontFamily: 'Outfit_600SemiBold', fontSize: 12 },
+  tipText: { ...tabular, color: Colors.heroText, fontFamily: 'Inter_600SemiBold', fontSize: 12 },
 });

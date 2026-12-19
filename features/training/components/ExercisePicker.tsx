@@ -1,8 +1,9 @@
 import React, { memo, useCallback, useMemo, useState } from 'react';
-import { FlatList, ListRenderItem, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, TextStyle, View } from 'react-native';
-import { Plus, Search, X } from 'lucide-react-native';
+import { FlatList, ListRenderItem, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Plus, X } from 'lucide-react-native';
 import { useQuery } from '@tanstack/react-query';
 import { Button } from '../../../components/ui/Button';
+import { SearchField } from '../../../components/ui/SearchField';
 import { Colors } from '../../../constants/colors';
 import { Radius, Spacing } from '../../../constants/spacing';
 import { Type, tabular } from '../../../constants/typography';
@@ -18,7 +19,7 @@ type Props = {
 };
 
 const NO_NAMES: string[] = [];
-const webInputNoOutline: TextStyle | null = Platform.OS === 'web' ? ({ outlineWidth: 0 } as TextStyle) : null;
+const NO_STRENGTH: never[] = [];
 
 type RowProps = { row: PickerRow; order: number; multi: boolean; onPress: (name: string) => void };
 
@@ -55,7 +56,7 @@ export const ExercisePicker = ({ mode, onConfirm }: Props) => {
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState<string[]>(NO_NAMES);
   const strength = useQuery(trainingQueries.strength());
-  const recents = useMemo(() => recentExerciseNames(strength.data ?? []), [strength.data]);
+  const recents = useMemo(() => recentExerciseNames(strength.data ?? NO_STRENGTH), [strength.data]);
   const rows = useMemo(() => buildPickerRows({ query, recents, catalog: EXERCISE_CATALOG, selected }), [query, recents, selected]);
   const multi = mode === 'multi';
 
@@ -82,32 +83,15 @@ export const ExercisePicker = ({ mode, onConfirm }: Props) => {
 
   return (
     <View style={styles.wrap}>
-      <View style={styles.search}>
-        <Search color={Colors.text3} size={17} strokeWidth={2.2} />
-        <TextInput
-          accessibilityLabel="Buscar o crear ejercicio"
-          autoFocus
-          value={query}
-          onChangeText={setQuery}
-          placeholder="Buscar o crear ejercicio"
-          placeholderTextColor={Colors.text4}
-          returnKeyType="done"
-          autoCorrect={false}
-          maxLength={60}
-          style={[styles.input, webInputNoOutline]}
-        />
-        {query.length > 0 ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Limpiar búsqueda"
-            hitSlop={8}
-            onPress={() => setQuery('')}
-            style={({ pressed }) => [styles.clearBtn, pressed ? styles.pressed : null]}
-          >
-            <X color={Colors.text2} size={14} strokeWidth={2.4} />
-          </Pressable>
-        ) : null}
-      </View>
+      <SearchField
+        value={query}
+        onChangeText={setQuery}
+        placeholder="Buscar o crear ejercicio"
+        accessibilityLabel="Buscar o crear ejercicio"
+        autoFocus
+        autoCorrect={false}
+        maxLength={60}
+      />
       {multi && count > 0 ? (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.pickedStrip} style={styles.pickedWrap}>
           {selected.map((name, index) => (
@@ -154,26 +138,6 @@ const keyOf = (row: PickerRow) => row.key;
 
 const styles = StyleSheet.create({
   wrap: { flex: 1 },
-  search: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.sm,
-    backgroundColor: Colors.fill,
-    borderRadius: Radius.md,
-    borderWidth: 1,
-    borderColor: Colors.hairline,
-    paddingHorizontal: Spacing.md,
-    minHeight: 48,
-  },
-  input: { ...Type.body, color: Colors.ink, flex: 1, minHeight: 46, paddingVertical: 0 },
-  clearBtn: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    backgroundColor: Colors.track,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   pickedWrap: { flexGrow: 0, marginTop: Spacing.sm },
   pickedStrip: { gap: 6, paddingVertical: 2 },
   pickedChip: {
@@ -198,10 +162,10 @@ const styles = StyleSheet.create({
     borderRadius: 9,
     textAlign: 'center',
     lineHeight: 18,
-    fontFamily: 'Outfit_600SemiBold',
+    fontFamily: 'Inter_600SemiBold',
     overflow: 'hidden',
   },
-  pickedText: { ...Type.caption, fontSize: 12.5, color: Colors.heroText, fontFamily: 'Outfit_600SemiBold', flexShrink: 1 },
+  pickedText: { ...Type.caption, fontSize: 12.5, color: Colors.heroText, fontFamily: 'Inter_600SemiBold', flexShrink: 1 },
   list: { flex: 1, marginTop: Spacing.xs },
   header: { ...Type.label, color: Colors.text3, paddingTop: Spacing.lg, paddingBottom: Spacing.sm },
   row: {
@@ -222,8 +186,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   name: { ...Type.body, color: Colors.ink, flex: 1 },
-  nameSelected: { fontFamily: 'Outfit_600SemiBold' },
-  create: { color: Colors.accent, fontFamily: 'Outfit_600SemiBold' },
+  nameSelected: { fontFamily: 'Inter_600SemiBold' },
+  create: { color: Colors.accent, fontFamily: 'Inter_600SemiBold' },
   mark: {
     width: 28,
     height: 28,
@@ -234,7 +198,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   markOn: { backgroundColor: Colors.heroBg, borderColor: Colors.heroBg },
-  markText: { ...Type.caption, ...tabular, fontSize: 12.5, color: Colors.heroText, fontFamily: 'Outfit_600SemiBold' },
+  markText: { ...Type.caption, ...tabular, fontSize: 12.5, color: Colors.heroText, fontFamily: 'Inter_600SemiBold' },
   footer: { paddingTop: Spacing.sm },
   pressed: { opacity: 0.72, transform: [{ scale: 0.95 }] },
 });

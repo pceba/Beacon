@@ -64,6 +64,13 @@ export const creationDay = (view: PlanView, anchor: Date, selected: string): str
   return day.getMonth() === first.getMonth() && day.getFullYear() === first.getFullYear() ? selected : keyOf(first);
 };
 
+export const isAnchorAtToday = (view: PlanView, anchor: Date, today: string): boolean => {
+  const todayDate = fromKey(today);
+  if (view === 'month') return anchor.getFullYear() === todayDate.getFullYear() && anchor.getMonth() === todayDate.getMonth();
+  if (view === 'week') return keyOf(mondayOf(anchor)) === keyOf(mondayOf(todayDate));
+  return keyOf(anchor) === today;
+};
+
 export type Mark = 'event' | 'task' | 'done';
 
 // Marcas de una celda del mes: eventos, luego tareas pendientes, luego hechas; «+N» para el resto.

@@ -78,7 +78,7 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(147, 180, 255, 0.34)',
   },
   dot: { width: 7, height: 7, borderRadius: 3.5, backgroundColor: '#60A5FA' },
-  badgeText: { ...Type.caption, ...tabular, fontSize: 12, color: '#DBEAFE', fontFamily: 'Outfit_600SemiBold' },
+  badgeText: { ...Type.caption, ...tabular, fontSize: 12, color: '#DBEAFE', fontFamily: 'Inter_600SemiBold' },
   title: { ...Type.headline, fontSize: 24, lineHeight: 29, letterSpacing: -0.5, color: Colors.heroText },
   actions: { flexDirection: 'row', gap: Spacing.sm, marginTop: 4 },
   primary: {

@@ -43,6 +43,13 @@
           "icon": "./assets/notification-icon.png"
         }
       ],
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "Beacon usa la cámara para leer los macros de las etiquetas nutricionales.",
+          "photosPermission": "Beacon accede a tus fotos para leer etiquetas nutricionales guardadas."
+        }
+      ],
       "@react-native-community/datetimepicker"
     ],
     "extra": {

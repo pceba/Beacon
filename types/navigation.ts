@@ -16,17 +16,22 @@ export type PlanStackParamList = {
   EventDetailScreen: { eventId?: string; date?: string; time?: string } | undefined;
 };
 
+export type ProjectsStackParamList = {
+  ProjectsHomeScreen: undefined;
+  ProjectDetailScreen: { projectId: string };
+  ProjectDocScreen: { projectId: string | null; itemId?: string; kind?: 'doc' | 'task' | 'link' | 'intake' };
+};
+
 export type MainTabParamList = {
   Today: undefined;
   Plan: NavigatorScreenParams<PlanStackParamList> | undefined;
-  Journal: undefined;
+  Projects: NavigatorScreenParams<ProjectsStackParamList> | undefined;
   Stats: undefined;
 };
 
 export type RootStackParamList = {
   MainTabs: NavigatorScreenParams<MainTabParamList> | undefined;
   AddHabitModal: { habitId?: string } | undefined;
-  AddReflectionModal: { entryId?: string } | undefined;
   AddNoteModal: { noteId?: string } | undefined;
   AddTaskModal: { taskId?: string; date?: string } | undefined;
   SettingsScreen: undefined;

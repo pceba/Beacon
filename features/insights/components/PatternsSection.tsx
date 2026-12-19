@@ -74,6 +74,6 @@ const styles = StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   title: { ...Type.bodyStrong, fontSize: 14.5, color: Colors.ink, flex: 1 },
   badge: { paddingHorizontal: 8, paddingVertical: 2.5, borderRadius: Radius.pill },
-  badgeText: { ...Type.caption, fontSize: 11.5, ...tabular, fontFamily: 'Outfit_600SemiBold' },
+  badgeText: { ...Type.caption, fontSize: 11.5, ...tabular, fontFamily: 'Inter_600SemiBold' },
   body: { ...Type.caption, fontSize: 13, lineHeight: 18.5, color: Colors.text2 },
 });

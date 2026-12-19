@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { memo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { ChevronRight } from 'lucide-react-native';
 import { Colors } from '../../constants/colors';
@@ -18,7 +18,7 @@ type Props = {
   valueColor?: string;
 };
 
-export const ListRow = ({ title, value, icon: Icon, iconColor = Colors.accent, iconSoft = Colors.accentSoft, chevron, onPress, last, valueColor }: Props) => {
+export const ListRow = memo(({ title, value, icon: Icon, iconColor = Colors.accent, iconSoft = Colors.accentSoft, chevron, onPress, last, valueColor }: Props) => {
   const body = (
     <>
       {Icon ? (
@@ -45,7 +45,7 @@ export const ListRow = ({ title, value, icon: Icon, iconColor = Colors.accent, i
       {body}
     </PressableScale>
   );
-};
+});
 
 const styles = StyleSheet.create({
   row: {

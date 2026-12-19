@@ -60,12 +60,6 @@ export const formatElapsed = (totalSeconds: number): string => {
   return hours > 0 ? `${hours}:${pad(minutes)}:${pad(rest)}` : `${pad(minutes)}:${pad(rest)}`;
 };
 
-// Descanso: «1:24».
-export const formatRest = (totalSeconds: number): string => {
-  const seconds = Math.max(0, Math.ceil(totalSeconds));
-  return `${Math.floor(seconds / 60)}:${pad(seconds % 60)}`;
-};
-
 export const minutesSince = (iso: string, now = Date.now()): number => {
   const start = Date.parse(iso);
   if (!Number.isFinite(start)) return 0;

@@ -25,18 +25,19 @@ const VIEW_KICKER: Record<PlanView, string> = {
 type Props = {
   title: string;
   view: PlanView;
+  isAtToday?: boolean;
   onView: (view: PlanView) => void;
   onToday: () => void;
   onAdd: () => void;
 };
 
 // Cabecera arquitectónica de Plan: título del periodo, controles y selector dentro de HeroCard.
-export const PlanHeader = memo(({ title, view, onView, onToday, onAdd }: Props) => (
+export const PlanHeader = memo(({ title, view, isAtToday = true, onView, onToday, onAdd }: Props) => (
   <View style={styles.wrap}>
-    <HeroCard accent="#4C73FF" accentOpacity={0.24} style={styles.hero}>
+    <HeroCard accent={Colors.accentGlow} accentOpacity={0.24} style={styles.hero}>
       <View style={styles.row}>
         <View style={styles.copy}>
-          <Text style={styles.kicker}>{VIEW_KICKER[view]}</Text>
+          <Text maxFontSizeMultiplier={1.25} style={styles.kicker}>{VIEW_KICKER[view]}</Text>
           <Text style={styles.title} accessibilityRole="header" numberOfLines={1}>
             {title}
           </Text>
@@ -46,9 +47,16 @@ export const PlanHeader = memo(({ title, view, onView, onToday, onAdd }: Props) 
             accessibilityRole="button"
             accessibilityLabel="Ir a hoy"
             onPress={onToday}
-            style={({ pressed }) => [styles.today, pressed ? styles.pressed : null]}
+            style={({ pressed }) => [
+              styles.today,
+              isAtToday ? styles.todayMuted : styles.todayAway,
+              pressed ? styles.pressed : null,
+            ]}
           >
-            <Text style={styles.todayText}>Hoy</Text>
+            {!isAtToday ? <View style={styles.todayDot} /> : null}
+            <Text maxFontSizeMultiplier={1.2} style={[styles.todayText, isAtToday ? styles.todayTextMuted : null]}>
+              Hoy
+            </Text>
           </Pressable>
           <Pressable
             accessibilityRole="button"
@@ -74,6 +82,8 @@ const styles = StyleSheet.create({
   title: { ...Type.title, fontSize: 26, lineHeight: 31, letterSpacing: -0.6, color: Colors.heroText },
   actions: { flexDirection: 'row', gap: Spacing.sm, alignItems: 'center' },
   today: {
+    flexDirection: 'row',
+    gap: 6,
     minHeight: 40,
     minWidth: 44,
     paddingHorizontal: 14,
@@ -84,7 +94,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  todayMuted: { opacity: 0.62 },
+  todayAway: { borderColor: 'rgba(147, 180, 255, 0.40)', backgroundColor: 'rgba(76, 115, 255, 0.16)' },
+  todayDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: Colors.accentHero },
   todayText: { ...Type.bodyStrong, fontSize: 13.5, color: Colors.heroText },
+  todayTextMuted: { color: Colors.heroMuted },
   plus: {
     width: 40,
     height: 40,

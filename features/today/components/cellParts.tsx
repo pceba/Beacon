@@ -1,31 +1,31 @@
 import React, { useEffect } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
-import { LucideIcon } from 'lucide-react-native';
+import { Check, LucideIcon } from 'lucide-react-native';
 import { Colors } from '../../../constants/colors';
 import { Motion } from '../../../constants/motion';
 import { cardShadow, Radius } from '../../../constants/spacing';
-import { Type, tabular } from '../../../constants/typography';
+import { Type, Typography, tabular } from '../../../constants/typography';
 import { useReduceMotion } from '../../../hooks/useReduceMotion';
 
 export const CellLabel = ({
   name,
-  color,
-  soft,
   icon: Icon,
+  met,
   children,
 }: {
   name: string;
   color: string;
   soft: string;
   icon: LucideIcon;
+  met?: boolean;
   children?: React.ReactNode;
 }) => (
   <View style={cellStyles.metricLabel}>
-    <View style={[cellStyles.iconBadge, { backgroundColor: soft }]}>
-      <Icon color={color} size={13} strokeWidth={2.3} />
+    <View style={[cellStyles.iconBadge, met ? cellStyles.iconBadgeMet : cellStyles.iconBadgeObsidian]}>
+      {met ? <Check color="#FFFFFF" size={13} strokeWidth={2.8} /> : <Icon color="#FFFFFF" size={13} strokeWidth={2.2} />}
     </View>
-    <Text numberOfLines={1} style={cellStyles.metricName}>
+    <Text numberOfLines={1} maxFontSizeMultiplier={1.25} style={cellStyles.metricName}>
       {name}
     </Text>
     {children}
@@ -74,21 +74,39 @@ export const cellStyles = StyleSheet.create({
     borderColor: Colors.line,
   },
   cellPressed: { backgroundColor: Colors.fill },
+  cellMet: { backgroundColor: 'rgba(19, 109, 66, 0.035)' },
   cellEdge: { borderRightWidth: 0 },
   cellBottom: { borderBottomWidth: 0 },
-  metricLabel: { flexDirection: 'row', alignItems: 'center', gap: 7 },
-  iconBadge: { width: 24, height: 24, borderRadius: 8, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
+  metricLabel: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  iconBadge: {
+    width: 26,
+    height: 26,
+    borderRadius: 9,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+    borderWidth: 1,
+  },
+  iconBadgeObsidian: {
+    backgroundColor: Colors.heroBg,
+    borderColor: 'rgba(255, 255, 255, 0.18)',
+    ...cardShadow,
+  },
+  iconBadgeMet: {
+    backgroundColor: Colors.success,
+    borderColor: 'rgba(255, 255, 255, 0.22)',
+  },
   metricName: { ...Type.label, color: Colors.text2, flexShrink: 1 },
   valueBlock: { gap: 2 },
   valueRow: { flexDirection: 'row', alignItems: 'baseline', flexWrap: 'nowrap', gap: 4 },
   valueLine: { minWidth: 0, flexDirection: 'row', alignItems: 'baseline', flexWrap: 'nowrap', gap: 4 },
-  figure: { ...tabular, flexShrink: 1, minWidth: 0, fontFamily: 'Outfit_600SemiBold', fontSize: 28, lineHeight: 32, letterSpacing: -0.8, color: Colors.ink },
-  unit: { flexShrink: 0, fontFamily: 'Outfit_500Medium', fontSize: 13, lineHeight: 18, color: Colors.text3 },
+  figure: { ...tabular, flexShrink: 1, minWidth: 0, fontFamily: Typography.fontBold, fontSize: 27, lineHeight: 32, letterSpacing: -0.9, color: Colors.ink },
+  unit: { flexShrink: 0, fontFamily: Typography.fontMedium, fontSize: 13, lineHeight: 18, color: Colors.text3 },
   copy: { gap: 2 },
-  stateTitle: { fontFamily: 'Outfit_600SemiBold', fontSize: 19, lineHeight: 24, letterSpacing: -0.3, color: Colors.ink },
-  stateTitleDone: { color: Colors.workout },
-  caption: { fontFamily: 'Outfit_400Regular', fontSize: 12, lineHeight: 16, color: Colors.text3 },
-  captionMet: { fontFamily: 'Outfit_600SemiBold', color: Colors.success },
+  stateTitle: { fontFamily: Typography.fontBold, fontSize: 19, lineHeight: 24, letterSpacing: -0.4, color: Colors.ink },
+  stateTitleDone: { color: Colors.ink },
+  caption: { fontFamily: Typography.fontRegular, fontSize: 12, lineHeight: 16, color: Colors.text3 },
+  captionMet: { fontFamily: Typography.fontBold, color: Colors.success },
   pill: {
     marginLeft: 'auto',
     alignSelf: 'center',
@@ -97,14 +115,16 @@ export const cellStyles = StyleSheet.create({
     paddingHorizontal: 8,
     marginVertical: -4,
     borderRadius: Radius.pill,
-    backgroundColor: Colors.waterSoft,
+    backgroundColor: Colors.fill,
+    borderWidth: 1,
+    borderColor: Colors.hairline,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 3,
     flexShrink: 0,
   },
-  pillText: { fontFamily: 'Outfit_600SemiBold', fontSize: 12, color: Colors.water },
+  pillText: { fontFamily: Typography.fontBold, fontSize: 11.5, color: Colors.ink },
   pillWorkout: { backgroundColor: Colors.workoutSoft },
   pillWorkoutText: { color: Colors.workout },
   pillFood: { backgroundColor: Colors.fill },

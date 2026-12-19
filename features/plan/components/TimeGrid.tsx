@@ -77,9 +77,11 @@ type ColumnProps = {
   onEvent: (id: string) => void;
 };
 
+const NO_EVENTS: Event[] = [];
+
 // Una columna de día: tocar un hueco crea a esa hora (15 min), tocar un bloque lo abre.
 export const DayColumn = memo(({ dayKey, events, from, to, nowMinutes, detailed = false, onSlot, onEvent }: ColumnProps) => {
-  const placed = useMemo(() => layoutDay(events ?? []), [events]);
+  const placed = useMemo(() => layoutDay(events ?? NO_EVENTS), [events]);
   const offset = from * HOUR_HEIGHT;
   const onPress = (event: GestureResponderEvent) => {
     // En web onPress llega con el click del DOM, que no trae locationY.

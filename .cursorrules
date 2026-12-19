@@ -18,8 +18,9 @@ Dispositivos: Android (Xiaomi/HyperOS) y web. Prioriza rendimiento y una interfa
 - Tablas: `water_logs` (UNIQUE user_id + log_date), `mood_logs` (mood_score y energy_score 1-5, UNIQUE user_id + log_date), `nutrition_logs`, `workouts`, `habits`, `habit_logs` (UNIQUE habit_id + log_date), `sleep_logs`, `tasks`, `events`, `notes`, `journal_entries`, más las hijas de entreno.
 - Nutrición solo manual: nombre, calorías, proteína, carbos, grasa. Sin APIs externas de alimentos.
 
-# Claude
-- Hoy (`screens/TodayScreen.tsx`) muestra un resumen calculado en el dispositivo (`utils/dayBrief.ts`). La app no llama a ninguna API de IA y no debe llamarla.
+# IA y Claude
+- Hoy (`screens/TodayScreen.tsx`) muestra un resumen calculado en el dispositivo (`utils/dayBrief.ts`).
+- La IA integrada de Gemini (`features/ai/GeminiSheet.tsx`, `features/nutrition/NutritionScanSheet.tsx`) llama siempre a Edge Functions de Supabase (`beacon-ai`, `nutrition-scan`) usando `GEMINI_API_KEY` solo en secretos del servidor; nunca pongas claves API en el cliente ni en el repo.
 - Claude se conecta desde claude.ai por MCP: Edge Function `supabase/functions/lifepp-mcp/index.ts` (Streamable HTTP, JSON-RPC, `verify_jwt` desactivado).
 - Autenticación con token personal `lpp_` + 64 hex, en la URL o en `Authorization: Bearer`. La función llama por RPC (clave pública) a funciones SQL `mcp_*`. Esas funciones resuelven el usuario con `public._mcp_auth(p_token)` (devuelve `user_id` y `tz`) y solo tocan filas de ese usuario.
 - Herramientas: `get_today`, `get_week`, `list_tasks`, `add_tasks`, `update_task`, `log_water`, `log_habit`, `log_meal`, `log_workout`, `log_mood`. Ajustes → "Conectar con Claude" crea o revoca el token (`services/claudeConnector.ts`).

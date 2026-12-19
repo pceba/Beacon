@@ -5,13 +5,17 @@ import { DefaultTheme, NavigationContainer } from '@react-navigation/native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { useFonts, Outfit_400Regular, Outfit_500Medium, Outfit_600SemiBold } from '@expo-google-fonts/outfit';
+import { useFonts } from 'expo-font';
+import { Inter_400Regular } from '@expo-google-fonts/inter/400Regular';
+import { Inter_500Medium } from '@expo-google-fonts/inter/500Medium';
+import { Inter_600SemiBold } from '@expo-google-fonts/inter/600SemiBold';
 import { Colors } from './constants/colors';
 import { cardShadow, heroShadow, Radius, Spacing } from './constants/spacing';
 import { BeaconMark } from './components/ui/BeaconMark';
 import { ToastProvider } from './components/ui/Toast';
 import { SheetProvider } from './components/ui/sheet/SheetHost';
 import { AddSheet } from './components/add/AddSheet';
+import { GeminiSheet } from './features/ai/GeminiSheet';
 import { navigationRef } from './navigation/navigationRef';
 import { RootNavigator } from './navigation/RootNavigator';
 import { migrateMoodOnce } from './services/moodMigration';
@@ -109,9 +113,9 @@ class AppErrorBoundary extends React.Component<{ children: React.ReactNode }, { 
 
 export default function App() {
   const [fontsLoaded] = useFonts({
-    Outfit_400Regular,
-    Outfit_500Medium,
-    Outfit_600SemiBold,
+    Inter_400Regular,
+    Inter_500Medium,
+    Inter_600SemiBold,
   });
 
   useEffect(() => {
@@ -150,6 +154,7 @@ export default function App() {
                   {/* En la raíz: si viviera dentro de las pestañas, al abrir una pantalla encima
                       estas dejan de pintarse y la hoja no recibiría la orden de cerrarse. */}
                   <AddSheet />
+                  <GeminiSheet />
                 </SheetProvider>
               </NavigationContainer>
             </ToastProvider>

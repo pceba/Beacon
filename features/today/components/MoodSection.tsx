@@ -1,15 +1,19 @@
-import React, { memo, useCallback, useEffect, useRef } from 'react';
+import React, { memo, useCallback, useEffect, useId, useRef } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSequence, withSpring } from 'react-native-reanimated';
+import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { Card } from '../../../components/ui/Card';
 import { MoodFace } from '../../../components/ui/MoodFace';
 import { Colors } from '../../../constants/colors';
 import { Motion } from '../../../constants/motion';
 import { cardShadow, Radius } from '../../../constants/spacing';
+import { Typography } from '../../../constants/typography';
 import { useReduceMotion } from '../../../hooks/useReduceMotion';
 import { MOODS } from '../../../utils/mood';
 import { Entrance } from '../hooks/useEntrance';
 import { sectionStyles } from './sectionStyles';
+
+const MOOD_AURAS = ['#EF4444', '#F59E0B', '#94A3B8', '#60A5FA', '#34D399'] as const;
 
 type Props = { mood: number | null; enter: Entrance['enter']; onChange: (score: number) => void };
 
@@ -32,6 +36,9 @@ type ButtonProps = { score: number; label: string; index: number; selected: bool
 
 const MoodButton = memo(({ score, label, index, selected, onChange }: ButtonProps) => {
   const reduce = useReduceMotion();
+  const rawId = useId();
+  const gradId = `ma-${rawId.replace(/[^a-zA-Z0-9]/g, '')}`;
+  const aura = MOOD_AURAS[index] ?? '#94A3B8';
   const prevSelected = useRef(selected);
   const scale = useSharedValue(1);
   const press = useCallback(() => onChange(score), [onChange, score]);
@@ -60,9 +67,30 @@ const MoodButton = memo(({ score, label, index, selected, onChange }: ButtonProp
       onPress={press}
       style={styles.moodSlot}
     >
-      <Animated.View style={[styles.mood, selected ? styles.moodOn : null, animStyle]}>
-        <MoodFace index={index} color={selected ? Colors.surface : Colors.text2} size={26} />
-        <Text style={[styles.moodLabel, selected ? styles.moodLabelOn : null]}>{label}</Text>
+      <Animated.View
+        style={[
+          styles.mood,
+          selected ? [styles.moodOn, { borderColor: `${aura}88` }] : null,
+          animStyle,
+        ]}
+      >
+        {selected ? (
+          <View pointerEvents="none" style={styles.auraHost}>
+            <Svg width="100%" height="100%" viewBox="0 0 80 80" preserveAspectRatio="none">
+              <Defs>
+                <RadialGradient id={gradId} cx="50%" cy="6%" r="78%">
+                  <Stop offset="0%" stopColor={aura} stopOpacity={0.38} />
+                  <Stop offset="100%" stopColor={Colors.heroBg} stopOpacity={0} />
+                </RadialGradient>
+              </Defs>
+              <Rect x="0" y="0" width="80" height="80" fill={`url(#${gradId})`} />
+            </Svg>
+          </View>
+        ) : null}
+        <MoodFace index={index} color={selected ? Colors.surface : Colors.text2} size={24} />
+        <Text maxFontSizeMultiplier={1.2} numberOfLines={1} style={[styles.moodLabel, selected ? styles.moodLabelOn : null]}>
+          {label}
+        </Text>
       </Animated.View>
     </Pressable>
   );
@@ -81,12 +109,13 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.fill,
     borderWidth: 1,
     borderColor: Colors.hairline,
+    overflow: 'hidden',
   },
   moodOn: {
     backgroundColor: Colors.heroBg,
-    borderColor: Colors.heroBg,
     ...cardShadow,
   },
-  moodLabel: { fontFamily: 'Outfit_600SemiBold', fontSize: 11, color: Colors.text2, textAlign: 'center' },
+  auraHost: { ...StyleSheet.absoluteFillObject },
+  moodLabel: { fontFamily: Typography.fontBold, fontSize: 11, color: Colors.text2, textAlign: 'center' },
   moodLabelOn: { color: Colors.surface },
 });

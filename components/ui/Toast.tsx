@@ -10,7 +10,7 @@ import { useMachine } from '../../lib/machine';
 import { registerRouteToast, registerToast } from '../../lib/toast';
 import { TOAST_ACTION_DURATION_MS, TOAST_DURATION_MS, toastMachine } from './toastMachine';
 
-const TABS = new Set(['Today', 'Journal', 'Stats', 'PlanHomeScreen']);
+const TABS = new Set(['Today', 'ProjectsHomeScreen', 'Stats', 'PlanHomeScreen']);
 const FORMS = new Set([
   'LogMealScreen',
   'LogWorkoutScreen',
@@ -19,7 +19,6 @@ const FORMS = new Set([
   'LogSleepScreen',
   'LogBodyScreen',
   'AddHabitModal',
-  'AddReflectionModal',
   'AddNoteModal',
   'AddTaskModal',
   'EventDetailScreen',
@@ -168,5 +167,5 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   actionPressed: { opacity: 0.72 },
-  actionText: { ...Type.caption, fontSize: 13, fontFamily: 'Outfit_600SemiBold', color: Colors.heroText },
+  actionText: { ...Type.caption, fontSize: 13, fontFamily: 'Inter_600SemiBold', color: Colors.heroText },
 });

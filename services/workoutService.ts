@@ -12,8 +12,8 @@ import { Range } from './range';
 export type ExerciseWithSets = WorkoutExercise & { sets: WorkoutSet[] };
 
 // Nota de los entrenos rápidos («me he movido») de la celda Movimiento de Hoy.
-export const QUICK_MOVE_NOTE = 'rapido';
-export const isQuickMove = (workout: Pick<Workout, 'notes'>) => workout.notes === QUICK_MOVE_NOTE;
+const QUICK_MOVE_NOTE = 'rapido';
+const isQuickMove = (workout: Pick<Workout, 'notes'>) => workout.notes === QUICK_MOVE_NOTE;
 
 const CHUNK = 100;
 
@@ -43,7 +43,7 @@ export const getWorkouts = async (userId: string, range?: Range): Promise<Workou
   return (data ?? []) as Workout[];
 };
 
-export const getWorkoutById = async (userId: string, id: string): Promise<Workout | null> => {
+const getWorkoutById = async (userId: string, id: string): Promise<Workout | null> => {
   const { data, error } = await supabase.from('workouts').select('*').eq('user_id', userId).eq('id', id).maybeSingle();
   if (error) throw error;
   return (data as Workout | null) ?? null;
@@ -95,11 +95,6 @@ const loadExercises = async (workoutIds: string[]): Promise<ExerciseWithSets[]> 
     .map((exercise) => ({ ...exercise, sets: (byExercise.get(exercise.id) ?? []).sort((a, b) => a.set_number - b.set_number) }));
 };
 
-export const getWorkoutExercises = async (userId: string, workoutId: string): Promise<ExerciseWithSets[]> => {
-  await requireWorkout(userId, workoutId);
-  return loadExercises([workoutId]);
-};
-
 export const getWorkoutSession = async (userId: string, workoutId: string) => {
   const workout = await requireWorkout(userId, workoutId);
   return { workout, exercises: await loadExercises([workoutId]) };
@@ -140,7 +135,7 @@ export const getLastCompletedWorkout = async (userId: string): Promise<{ workout
   return null;
 };
 
-export const HISTORY_PAGE = 30;
+const HISTORY_PAGE = 30;
 
 export type HistoryItem = Workout & { volumeKg: number };
 

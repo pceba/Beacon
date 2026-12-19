@@ -1,11 +1,8 @@
+import { invalidateTables } from '../lib/query';
 import { supabase } from '../lib/supabase';
+import { parseProjectRef } from '../features/projects/projectTaskBridge';
 import { Task } from '../types/database';
-
-export const getTasks = async (userId: string): Promise<Task[]> => {
-  const { data, error } = await supabase.from('tasks').select('*').eq('user_id', userId).order('created_at', { ascending: false });
-  if (error) throw error;
-  return (data ?? []) as Task[];
-};
+import { updateProjectItem } from './projectService';
 
 // Pendientes, con o sin fecha (Hoy y la lista de Plan).
 export const getOpenTasks = async (userId: string): Promise<Task[]> => {
@@ -54,7 +51,20 @@ export const updateTask = async (
 ): Promise<Task> => {
   const { data, error } = await supabase.from('tasks').update(payload).eq('user_id', userId).eq('id', id).select('*').single();
   if (error) throw error;
-  return data as Task;
+  const updated = data as Task;
+  if (typeof payload.completed === 'boolean') {
+    const ref = parseProjectRef(updated.description);
+    if (ref) {
+      void updateProjectItem(userId, ref.projectItemId, {
+        status: updated.completed ? 'done' : 'doing',
+      })
+        .then(() => invalidateTables('project_items', 'projects'))
+        .catch(() => {
+          // Si el elemento del proyecto fue borrado, la tarea diaria sigue funcionando.
+        });
+    }
+  }
+  return updated;
 };
 
 export const deleteTask = async (userId: string, id: string): Promise<void> => {

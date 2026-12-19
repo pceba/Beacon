@@ -72,7 +72,7 @@ const styles = StyleSheet.create({
   copyPressed: { opacity: 0.7 },
   title: { ...Type.body, fontSize: 15, color: Colors.ink },
   done: { color: Colors.text4, textDecorationLine: 'line-through' },
-  due: { ...Type.caption, fontSize: 12, color: Colors.danger, fontFamily: 'Outfit_600SemiBold' },
+  due: { ...Type.caption, fontSize: 12, color: Colors.danger, fontFamily: 'Inter_600SemiBold' },
   when: { ...Type.caption, fontSize: 12, color: Colors.text3 },
   more: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   pressed: { backgroundColor: Colors.fill },

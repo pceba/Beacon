@@ -1,7 +1,6 @@
 import React, { useMemo } from 'react';
 import { ConfirmSheet } from '../../../components/ui/ConfirmSheet';
 import { Sheet } from '../../../components/ui/Sheet';
-import { formatNumber } from '../../../utils/format';
 import { SessionFlow } from '../hooks/useSessionFlow';
 import { SessionState } from '../sessionReducer';
 import { ActionMenu, MenuItem } from './ActionMenu';
@@ -13,7 +12,6 @@ type Props = {
   flow: SessionFlow;
   state: SessionState;
   live: boolean;
-  restSeconds: number;
   onSaveMeta: (name: string, notes: string) => void;
   onSaveExerciseNotes: (exerciseId: string, notes: string) => void;
 };
@@ -21,7 +19,7 @@ type Props = {
 const SET_MENU: MenuItem[] = [{ key: 'remove', label: 'Eliminar serie', danger: true }];
 
 // Todas las hojas de la sesión. Su contenido se pinta en SheetHost, fuera de la pantalla.
-export const SessionSheets = ({ flow, state, live, restSeconds, onSaveMeta, onSaveExerciseNotes }: Props) => {
+export const SessionSheets = ({ flow, state, live, onSaveMeta, onSaveExerciseNotes }: Props) => {
   const { state: flowState, closeSheet } = flow;
   const exerciseId =
     flowState.phase === 'exerciseMenu' || flowState.phase === 'exerciseNotes'
@@ -37,7 +35,6 @@ export const SessionSheets = ({ flow, state, live, restSeconds, onSaveMeta, onSa
       live
         ? [
             { key: 'meta', label: 'Editar nombre y notas' },
-            { key: 'rest', label: restSeconds > 0 ? `Descanso: ${formatNumber(restSeconds)} s` : 'Sin descanso' },
             { key: 'later', label: 'Seguir más tarde' },
             { key: 'discard', label: 'Descartar entreno', danger: true },
           ]
@@ -45,7 +42,7 @@ export const SessionSheets = ({ flow, state, live, restSeconds, onSaveMeta, onSa
             { key: 'meta', label: 'Editar nombre y notas' },
             { key: 'discard', label: 'Eliminar entreno', danger: true },
           ],
-    [live, restSeconds],
+    [live],
   );
 
   const exerciseMenu = useMemo<MenuItem[]>(

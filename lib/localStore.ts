@@ -1,5 +1,5 @@
 import { AppState, Platform } from 'react-native';
-import { getManyStored, getStored, removeManyStored, removeStored, setManyStored, setStored } from './storage';
+import { getManyStored, getStored, removeManyStored, removeStored, setManyStored } from './storage';
 import { blankQuery, executeQuery, LocalQuery, LocalResult, Row, Tables } from './localQuery';
 
 // Base local (sin conexión o antes de tener cuenta). Se carga una vez en memoria y se
@@ -16,6 +16,7 @@ const FLUSH_MS = 300;
 
 let tables: Tables | null = null;
 let loading: Promise<Tables> | null = null;
+let lastIndexJson: string | null = null;
 const dirty = new Set<string>();
 let timer: ReturnType<typeof setTimeout> | null = null;
 let writing: Promise<void> = Promise.resolve();
@@ -32,7 +33,9 @@ const parseRows = <T = Row>(raw: string | null): T[] => {
 
 const persistAll = async (next: Tables) => {
   const names = [...next.keys()].filter((name) => (next.get(name)?.length ?? 0) > 0);
-  await setManyStored([...names.map((name): [string, string] => [PREFIX + name, JSON.stringify(next.get(name))]), [INDEX_KEY, JSON.stringify(names)]]);
+  const indexJson = JSON.stringify(names);
+  await setManyStored([...names.map((name): [string, string] => [PREFIX + name, JSON.stringify(next.get(name))]), [INDEX_KEY, indexJson]]);
+  lastIndexJson = indexJson;
 };
 
 const load = async (): Promise<Tables> => {
@@ -52,7 +55,9 @@ const load = async (): Promise<Tables> => {
     await removeStored(LEGACY_KEY);
     return next;
   }
-  const names = parseRows<unknown>(await getStored(INDEX_KEY)).filter((name): name is string => typeof name === 'string');
+  const indexRaw = await getStored(INDEX_KEY);
+  const names = parseRows<unknown>(indexRaw).filter((name): name is string => typeof name === 'string');
+  lastIndexJson = indexRaw;
   const stored = await getManyStored(names.map((name) => PREFIX + name));
   names.forEach((name) => {
     const rows = parseRows(stored[PREFIX + name] ?? null);
@@ -88,8 +93,11 @@ const writeDirty = async () => {
       removes.push(PREFIX + name);
     }
   });
-  const index = [...tables.keys()].filter((name) => (tables?.get(name)?.length ?? 0) > 0);
-  sets.push([INDEX_KEY, JSON.stringify(index)]);
+  const indexJson = JSON.stringify([...tables.keys()].filter((name) => (tables?.get(name)?.length ?? 0) > 0));
+  if (indexJson !== lastIndexJson) {
+    sets.push([INDEX_KEY, indexJson]);
+    lastIndexJson = indexJson;
+  }
   await setManyStored(sets);
   await removeManyStored(removes);
 };
@@ -116,6 +124,11 @@ AppState.addEventListener('change', (state) => {
 if (Platform.OS === 'web' && typeof window !== 'undefined') {
   window.addEventListener('pagehide', () => void flushLocalStore());
 }
+
+export const hasLocalRows = async (table: string): Promise<boolean> => {
+  const current = await ensure();
+  return (current.get(table)?.length ?? 0) > 0;
+};
 
 export const runLocalQuery = async (table: string, query: LocalQuery): Promise<LocalResult> => {
   const current = await ensure();
@@ -151,6 +164,7 @@ export const localRowCount = async (): Promise<Record<string, number>> => {
 export const resetLocalStoreForTests = () => {
   tables = null;
   loading = null;
+  lastIndexJson = null;
   dirty.clear();
   if (timer) clearTimeout(timer);
   timer = null;

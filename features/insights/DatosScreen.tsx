@@ -11,6 +11,7 @@ import { Segmented } from '../../components/ui/Segmented';
 import { Colors } from '../../constants/colors';
 import { Radius, Spacing, tabClearance } from '../../constants/spacing';
 import { Type, tabular } from '../../constants/typography';
+import { useRefresh } from '../../hooks/useRefresh';
 import { RootStackParamList } from '../../types/navigation';
 import { formatNumber } from '../../utils/format';
 import { KpiBoard } from './components/KpiBoard';
@@ -33,16 +34,10 @@ export const DatosScreen = () => {
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const [period, setPeriod] = useState<Period>('7');
-  const [refreshing, setRefreshing] = useState(false);
   const { data, strength, failed, refetchAll } = useInsightsData(period);
+  const { refreshing, onRefresh } = useRefresh(refetchAll);
   // Mientras llega el periodo nuevo, las secciones siguen pintando el anterior con su forma.
   const shownPeriod = data?.period ?? period;
-
-  const onRefresh = useCallback(async () => {
-    setRefreshing(true);
-    await refetchAll();
-    setRefreshing(false);
-  }, [refetchAll]);
 
   const logSleep = useCallback(() => navigation.navigate('LogSleepScreen', { fromToday: false }), [navigation]);
   const logWeight = useCallback(() => navigation.navigate('LogBodyScreen'), [navigation]);
@@ -69,9 +64,9 @@ export const DatosScreen = () => {
     <ScrollView
       style={styles.screen}
       contentContainerStyle={contentStyle}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void onRefresh()} tintColor={Colors.ink} />}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={Colors.ink} />}
     >
-      <HeroCard accent="#4C73FF" accentOpacity={0.26} style={styles.hero}>
+      <HeroCard accent={Colors.accentGlow} accentOpacity={0.26} style={styles.hero}>
         <View style={styles.heroTop}>
           <View style={styles.heroCopy}>
             <Text style={styles.overline}>{data?.range || 'Tendencias'}</Text>
@@ -91,7 +86,7 @@ export const DatosScreen = () => {
               size={66}
               centerLabel={`${formatNumber(data.habitRate)}%`}
               accentFrom="#FFFFFF"
-              accentTo="#A5B4FC"
+              accentTo={Colors.accentHero}
             />
           ) : (
             <View style={styles.emblem}>
@@ -101,7 +96,7 @@ export const DatosScreen = () => {
         </View>
         <Segmented value={period} options={PERIODS} onChange={setPeriod} tone="dark" />
       </HeroCard>
-      {failed ? <InlineError title="No se han podido cargar los datos" body="Tira hacia abajo o inténtalo otra vez." onRetry={() => void onRefresh()} /> : null}
+      {failed ? <InlineError title="No se han podido cargar los datos" body="Tira hacia abajo o inténtalo otra vez." onRetry={onRefresh} /> : null}
       <KpiBoard kpis={data?.kpis ?? NO_KPIS} loading={!data && !failed} />
       {data?.patterns.length ? <PatternsSection patterns={data.patterns} /> : null}
       <SleepSection data={data} period={shownPeriod} onLog={logSleep} />
@@ -134,8 +129,8 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.10)',
   },
-  pillDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#A5B4FC' },
-  pillText: { ...Type.caption, ...tabular, fontSize: 12, color: Colors.heroMuted, fontFamily: 'Outfit_600SemiBold' },
+  pillDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: Colors.accentHero },
+  pillText: { ...Type.caption, ...tabular, fontSize: 12, color: Colors.heroMuted, fontFamily: 'Inter_600SemiBold' },
   emblem: {
     width: 56,
     height: 56,

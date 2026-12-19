@@ -1,4 +1,4 @@
-import React, { useId } from 'react';
+import React, { memo, useId, useMemo } from 'react';
 import { StyleProp, View, ViewStyle } from 'react-native';
 import Svg, { Circle, Defs, LinearGradient, Path, Stop } from 'react-native-svg';
 import { useChartWidth } from './useChartWidth';
@@ -29,35 +29,36 @@ const smoothLine = (pts: Array<{ x: number; y: number }>) => {
   return d;
 };
 
-export const Sparkline = ({ values, color, style }: Props) => {
+export const Sparkline = memo(({ values, color, style }: Props) => {
   const { width, onLayout } = useChartWidth();
   const rawId = useId();
   const gradId = `spark-${rawId.replace(/[^a-zA-Z0-9]/g, '')}`;
-  const points = values
-    .map((value, index) => (value == null || !Number.isFinite(value) ? null : { index, value }))
-    .filter((point): point is { index: number; value: number } => point != null);
-  const lastIndex = values.length - 1;
 
-  let path = '';
-  let area = '';
-  let last: { x: number; y: number } | null = null;
-  if (width > 0 && points.length > 1) {
+  const { path, area, last } = useMemo(() => {
+    const points = values
+      .map((value, index) => (value == null || !Number.isFinite(value) ? null : { index, value }))
+      .filter((point): point is { index: number; value: number } => point != null);
+    if (width <= 0 || points.length <= 1) return { path: '', area: '', last: null };
     const min = Math.min(...points.map((point) => point.value));
     const max = Math.max(...points.map((point) => point.value));
     const span = max - min || 1;
     const padX = 6;
     const padY = 6;
     const usable = Math.max(width - padX * 2, 1);
-    const steps = Math.max(lastIndex, 1);
+    const steps = Math.max(values.length - 1, 1);
     const plotted = points.map((point) => ({
       x: padX + (point.index / steps) * usable,
       y: HEIGHT - padY - ((point.value - min) / span) * (HEIGHT - padY * 2),
     }));
-    path = smoothLine(plotted);
+    const curve = smoothLine(plotted);
     const first = plotted[0];
-    last = plotted[plotted.length - 1];
-    area = `${path} L${last.x.toFixed(1)} ${HEIGHT} L${first.x.toFixed(1)} ${HEIGHT} Z`;
-  }
+    const end = plotted[plotted.length - 1];
+    return {
+      path: curve,
+      area: `${curve} L${end.x.toFixed(1)} ${HEIGHT} L${first.x.toFixed(1)} ${HEIGHT} Z`,
+      last: end,
+    };
+  }, [values, width]);
 
   return (
     <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" onLayout={onLayout} style={[{ height: HEIGHT }, style]}>
@@ -77,4 +78,4 @@ export const Sparkline = ({ values, color, style }: Props) => {
       ) : null}
     </View>
   );
-};
+});

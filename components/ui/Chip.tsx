@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { memo } from 'react';
 import { Pressable, StyleSheet, Text } from 'react-native';
 import { Colors } from '../../constants/colors';
 import { Radius } from '../../constants/spacing';
@@ -13,7 +13,7 @@ type Props = {
   onPress?: () => void;
 };
 
-export const Chip = ({ label, selected, color = Colors.ink, soft = Colors.surface, onPress }: Props) => (
+export const Chip = memo(({ label, selected, color = Colors.ink, soft = Colors.surface, onPress }: Props) => (
   <Pressable
     accessibilityRole="button"
     accessibilityLabel={label}
@@ -32,7 +32,7 @@ export const Chip = ({ label, selected, color = Colors.ink, soft = Colors.surfac
   >
     <Text style={[styles.label, { color: selected ? Colors.surface : color }]}>{label}</Text>
   </Pressable>
-);
+));
 
 const styles = StyleSheet.create({
   chip: {
@@ -46,5 +46,5 @@ const styles = StyleSheet.create({
   },
   chipOn: { backgroundColor: Colors.heroBg, borderColor: Colors.heroBg },
   pressed: { opacity: 0.74, transform: [{ scale: 0.96 }] },
-  label: { ...Type.caption, fontFamily: 'Outfit_600SemiBold' },
+  label: { ...Type.caption, fontFamily: 'Inter_600SemiBold' },
 });

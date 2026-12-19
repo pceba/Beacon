@@ -234,12 +234,12 @@ export const AddHabitModal = () => {
                         pressed ? styles.pressed : null,
                       ]}
                     >
-                      <Text style={[styles.dayLetter, on ? styles.dayTextOn : null]}>{day.letter}</Text>
+                      <Text maxFontSizeMultiplier={1.2} style={[styles.dayLetter, on ? styles.dayTextOn : null]}>{day.letter}</Text>
                       <View style={styles.dayNumWrap}>
                         {on ? (
                           <Check color="#FFFFFF" size={14} strokeWidth={3} />
                         ) : (
-                          <Text style={[styles.dayNum, day.isToday ? styles.dayNumToday : null]}>{formatNumber(day.dayNumber)}</Text>
+                          <Text maxFontSizeMultiplier={1.2} style={[styles.dayNum, day.isToday ? styles.dayNumToday : null]}>{formatNumber(day.dayNumber)}</Text>
                         )}
                       </View>
                     </Pressable>
@@ -327,11 +327,10 @@ export const AddHabitModal = () => {
 };
 
 const styles = StyleSheet.create({
-  loading: { marginTop: Spacing.xxl },
   preview: { padding: 16, gap: 12 },
   previewHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   previewKicker: { ...Type.label, fontSize: 10, color: Colors.heroSubtle, letterSpacing: 1 },
-  previewWeekMeta: { ...Type.caption, ...tabular, fontSize: 11.5, color: Colors.heroMuted, fontFamily: 'Outfit_600SemiBold' },
+  previewWeekMeta: { ...Type.caption, ...tabular, fontSize: 11.5, color: Colors.heroMuted, fontFamily: 'Inter_600SemiBold' },
   previewRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   previewIcon: { width: 40, height: 40, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   previewCopy: { flex: 1, minWidth: 0, gap: 2 },
@@ -355,9 +354,9 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
   },
   dayTileToday: { borderColor: 'rgba(255,255,255,0.45)' },
-  dayLetter: { ...Type.caption, fontSize: 10.5, color: Colors.heroSubtle, fontFamily: 'Outfit_600SemiBold' },
+  dayLetter: { ...Type.caption, fontSize: 10.5, color: Colors.heroSubtle, fontFamily: 'Inter_600SemiBold' },
   dayNumWrap: { height: 18, alignItems: 'center', justifyContent: 'center' },
-  dayNum: { ...Type.caption, ...tabular, fontSize: 12.5, color: Colors.heroMuted, fontFamily: 'Outfit_600SemiBold' },
+  dayNum: { ...Type.caption, ...tabular, fontSize: 12.5, color: Colors.heroMuted, fontFamily: 'Inter_600SemiBold' },
   dayNumToday: { color: Colors.heroText },
   dayTextOn: { color: '#FFFFFF' },
   pickerCard: { gap: Spacing.sm },

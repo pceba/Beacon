@@ -43,3 +43,6 @@ com.facebook.react.fabric.mounting.MountItemDispatcher
 # generated native folders
 /ios
 /android
+
+# supabase cli temp files
+supabase/.temp/

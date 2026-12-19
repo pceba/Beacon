@@ -1,4 +1,4 @@
-import React, { useId } from 'react';
+import React, { memo, useId } from 'react';
 import Svg, { Circle, Defs, Path, RadialGradient, Stop } from 'react-native-svg';
 
 // Marca de Beacon (Faro Inferior): anillo de 7 tramos, 4 encendidos con destello radial
@@ -36,7 +36,7 @@ const arcs = (() => {
 
 const BOTTOM_ARC = arcs[LIT - 1];
 
-export const BeaconMark = ({ size = 24, color = '#FFFFFF', dimOpacity = 0.24, gleam }: Props) => {
+export const BeaconMark = memo(({ size = 24, color = '#FFFFFF', dimOpacity = 0.24, gleam }: Props) => {
   const rawId = useId();
   const gleamId = `bm-${rawId.replace(/[^a-zA-Z0-9]/g, '')}`;
   const showGleam = gleam ?? color.toUpperCase() === '#FFFFFF';
@@ -71,4 +71,4 @@ export const BeaconMark = ({ size = 24, color = '#FFFFFF', dimOpacity = 0.24, gl
       ) : null}
     </Svg>
   );
-};
+});

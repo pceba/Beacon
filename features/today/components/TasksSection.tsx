@@ -1,13 +1,14 @@
 import React, { memo, useCallback, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import Animated from 'react-native-reanimated';
-import { Plus } from 'lucide-react-native';
+import { ArrowUp, Plus } from 'lucide-react-native';
 import { Card } from '../../../components/ui/Card';
 import { CheckBox } from '../../../components/ui/CheckBox';
 import { SwipeRow } from '../../../components/ui/SwipeRow';
 import { Colors } from '../../../constants/colors';
 import { Radius } from '../../../constants/spacing';
 import { Type } from '../../../constants/typography';
+import { parseProjectRef } from '../../projects/projectTaskBridge';
 import { Task } from '../../../types/database';
 import { formatNumber } from '../../../utils/format';
 import { taskTiming } from '../../../utils/taskMeta';
@@ -68,6 +69,7 @@ const TaskDraft = memo(({ onAdd }: { onAdd: (title: string) => Promise<boolean> 
     setDraft('');
     if (!(await onAdd(title))) setDraft(title);
   }, [draft, onAdd]);
+  const hasText = draft.trim().length > 0;
   return (
     <View style={styles.taskDraft}>
       <View style={styles.plusBadge}>
@@ -83,6 +85,17 @@ const TaskDraft = memo(({ onAdd }: { onAdd: (title: string) => Promise<boolean> 
         returnKeyType="done"
         style={styles.taskInput}
       />
+      {hasText ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Guardar tarea"
+          hitSlop={6}
+          onPress={() => void submit()}
+          style={({ pressed }) => [styles.sendBtn, pressed ? styles.pressed : null]}
+        >
+          <ArrowUp color={Colors.surface} size={15} strokeWidth={2.6} />
+        </Pressable>
+      ) : null}
     </View>
   );
 });
@@ -104,6 +117,7 @@ const TaskRow = memo(({ task, todayKey, last, entering, exiting, layout, onEdit,
   const edit = useCallback(() => onEdit(task), [onEdit, task]);
   const remove = useCallback(() => void onDelete(task), [onDelete, task]);
   const timing = taskTiming(task.deadline, todayKey, task.priority);
+  const projectRef = parseProjectRef(task.description);
   return (
     <Animated.View entering={entering} exiting={exiting} layout={layout}>
       <SwipeRow label={`Eliminar ${task.title}`} onDelete={remove}>
@@ -118,7 +132,16 @@ const TaskRow = memo(({ task, todayKey, last, entering, exiting, layout, onEdit,
             <Text numberOfLines={2} style={[styles.taskTitle, task.completed ? styles.taskDone : null]}>
               {task.title}
             </Text>
-            {timing ? <Text style={timing.overdue ? styles.overdue : styles.when}>{timing.text}</Text> : null}
+            {timing || projectRef?.projectTitle ? (
+              <View style={styles.metaRow}>
+                {projectRef?.projectTitle ? (
+                  <View style={styles.projectPill}>
+                    <Text numberOfLines={1} style={styles.projectPillText}>{projectRef.projectTitle}</Text>
+                  </View>
+                ) : null}
+                {timing ? <Text style={timing.overdue ? styles.overdue : styles.when}>{timing.text}</Text> : null}
+              </View>
+            ) : null}
           </Pressable>
         </View>
       </SwipeRow>
@@ -151,6 +174,14 @@ const styles = StyleSheet.create({
     borderColor: Colors.border,
   },
   taskInput: { flex: 1, minHeight: 42, ...Type.body, fontSize: 15, color: Colors.ink },
+  sendBtn: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: Colors.accent,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   empty: { ...Type.caption, color: Colors.text3, paddingVertical: 10, paddingHorizontal: 4 },
   task: {
     minHeight: 54,
@@ -168,5 +199,16 @@ const styles = StyleSheet.create({
   taskTitle: { ...Type.body, fontSize: 15, color: Colors.ink },
   taskDone: { color: Colors.text4, textDecorationLine: 'line-through' },
   when: { ...Type.caption, fontSize: 12, color: Colors.text3 },
-  overdue: { ...Type.caption, fontSize: 12, color: Colors.danger, fontFamily: 'Outfit_600SemiBold' },
+  overdue: { ...Type.caption, fontSize: 12, color: Colors.danger, fontFamily: 'Inter_600SemiBold' },
+  metaRow: { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' },
+  projectPill: {
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: Radius.pill,
+    backgroundColor: Colors.fill,
+    borderWidth: 1,
+    borderColor: Colors.hairline,
+    maxWidth: 150,
+  },
+  projectPillText: { ...Type.caption, fontSize: 10.5, color: Colors.text2, fontFamily: 'Inter_600SemiBold' },
 });

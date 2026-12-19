@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { memo } from 'react';
 import { Pressable, StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
 import { Colors } from '../../constants/colors';
 import { cardShadow, Radius } from '../../constants/spacing';
@@ -10,7 +10,7 @@ type Props = {
   onPress?: () => void;
 };
 
-export const Card = ({ children, inset, style, onPress }: Props) => {
+export const Card = memo(({ children, inset, style, onPress }: Props) => {
   const box = [styles.card, inset ? styles.inset : null, style];
   if (onPress) {
     return (
@@ -20,7 +20,7 @@ export const Card = ({ children, inset, style, onPress }: Props) => {
     );
   }
   return <View style={box}>{children}</View>;
-};
+});
 
 const styles = StyleSheet.create({
   card: {

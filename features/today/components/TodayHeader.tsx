@@ -1,7 +1,9 @@
 import React, { memo, useEffect } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
+import { Sparkles } from 'lucide-react-native';
 import { BeaconMark } from '../../../components/ui/BeaconMark';
+import { openGeminiSheet } from '../../ai/GeminiSheet';
 import { BeaconRing } from '../../../components/ui/BeaconRing';
 import { HeroCard } from '../../../components/ui/HeroCard';
 import { Colors } from '../../../constants/colors';
@@ -26,20 +28,28 @@ type Props = {
   onOpenSettings: () => void;
 };
 
-const dayPart = () => {
-  const hour = new Date().getHours();
+const dayPart = (hour: number) => {
   if (hour < 13) return 'Buenos días';
   if (hour < 20) return 'Buenas tardes';
   return 'Buenas noches';
 };
 
+export const heroAura = (hour: number, complete: boolean): { accent: string; opacity: number } => {
+  if (complete) return { accent: '#10B981', opacity: 0.28 };
+  if (hour < 13) return { accent: '#CBD5E1', opacity: 0.22 };
+  if (hour < 20) return { accent: '#94A3B8', opacity: 0.20 };
+  return { accent: '#64748B', opacity: 0.18 };
+};
+
 export const TodayHeader = memo(({ todayKey, initial, displayName, brief, doneCount, checkCount, reduce, enter, onOpenSettings }: Props) => {
   const today = fromKey(todayKey);
+  const hour = new Date().getHours();
   const complete = checkCount > 0 && doneCount >= checkCount;
+  const aura = heroAura(hour, complete);
   const pulse = useSharedValue(1);
   const pulseStyle = useAnimatedStyle(() => ({ transform: [{ scale: pulse.value }] }));
   const firstName = displayName?.trim().split(/\s+/)[0] ?? '';
-  const kicker = firstName ? `${weekdayName(today)} · ${dayPart()}, ${firstName}` : `${weekdayName(today)} · ${dayPart()}`;
+  const kicker = firstName ? `${weekdayName(today)} — ${dayPart(hour)}, ${firstName}` : `${weekdayName(today)} — ${dayPart(hour)}`;
 
   useEffect(() => {
     if (!complete) return;
@@ -58,22 +68,32 @@ export const TodayHeader = memo(({ todayKey, initial, displayName, brief, doneCo
 
   return (
     <Animated.View entering={enter(0)} style={pulseStyle}>
-      <HeroCard accent={complete ? '#10B981' : '#4C73FF'} accentOpacity={0.28} style={styles.hero}>
+      <HeroCard accent={aura.accent} accentOpacity={aura.opacity} style={styles.hero}>
         <View style={styles.topRow}>
           <View style={styles.headerCopy}>
-            <Text numberOfLines={1} style={styles.overline}>
+            <Text numberOfLines={1} maxFontSizeMultiplier={1.25} style={styles.overline}>
               {kicker}
             </Text>
             <Text style={styles.title}>{monthDay(today)}</Text>
           </View>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Ajustes y cuenta"
-            onPress={onOpenSettings}
-            style={({ pressed }) => [styles.avatar, pressed ? styles.avatarPressed : null]}
-          >
-            {initial ? <Text style={styles.avatarText}>{initial}</Text> : <BeaconMark size={24} />}
-          </Pressable>
+          <View style={styles.topActions}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Abrir Gemini"
+              onPress={() => openGeminiSheet()}
+              style={({ pressed }) => [styles.aiBtn, pressed ? styles.avatarPressed : null]}
+            >
+              <Sparkles color={Colors.heroText} size={16} strokeWidth={2.2} />
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Ajustes y cuenta"
+              onPress={onOpenSettings}
+              style={({ pressed }) => [styles.avatar, pressed ? styles.avatarPressed : null]}
+            >
+              {initial ? <Text style={styles.avatarText}>{initial}</Text> : <BeaconMark size={24} />}
+            </Pressable>
+          </View>
         </View>
 
         <View style={styles.bodyRow}>
@@ -81,7 +101,7 @@ export const TodayHeader = memo(({ todayKey, initial, displayName, brief, doneCo
             <BriefLine text={brief} />
             <View style={[styles.statusPill, complete ? styles.statusPillDone : null]}>
               <View style={[styles.statusDot, complete ? styles.statusDotDone : null]} />
-              <Text style={[styles.statusText, complete ? styles.statusTextDone : null]}>
+              <Text maxFontSizeMultiplier={1.25} style={[styles.statusText, complete ? styles.statusTextDone : null]}>
                 {complete ? 'Día completo' : `${formatNumber(doneCount)} de ${formatNumber(checkCount)} hoy`}
               </Text>
             </View>
@@ -145,6 +165,17 @@ const styles = StyleSheet.create({
   headerCopy: { flex: 1, gap: 3 },
   overline: { ...Type.label, fontSize: 10.5, color: Colors.heroSubtle, letterSpacing: 0.9 },
   title: { ...Type.title, fontSize: 29, lineHeight: 34, letterSpacing: -0.7, color: Colors.heroText },
+  topActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  aiBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: Colors.heroSurface,
+    borderWidth: 1,
+    borderColor: Colors.heroBorder,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   avatar: {
     width: 44,
     height: 44,
@@ -177,9 +208,9 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(16, 185, 129, 0.16)',
     borderColor: 'rgba(110, 231, 183, 0.28)',
   },
-  statusDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#93B4FF' },
+  statusDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: Colors.accentHero },
   statusDotDone: { backgroundColor: '#6EE7B7' },
-  statusText: { ...Type.caption, ...tabular, fontSize: 12, color: Colors.heroMuted, fontFamily: 'Outfit_600SemiBold' },
+  statusText: { ...Type.caption, ...tabular, fontSize: 12, color: Colors.heroMuted, fontFamily: 'Inter_600SemiBold' },
   statusTextDone: { color: '#A7F3D0' },
   segmentRow: { flexDirection: 'row', gap: 5, marginTop: Spacing.xs },
   segment: { flex: 1, height: 5, borderRadius: 99, backgroundColor: 'rgba(255,255,255,0.12)', overflow: 'hidden' },

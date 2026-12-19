@@ -28,7 +28,7 @@ const exercisesOf = async (templateIds: string[]): Promise<WorkoutTemplateExerci
 };
 
 // Última vez: por workouts.template_id si la columna existe y está rellena; si no, por nombre.
-export const lastDoneFor = (template: Pick<WorkoutTemplate, 'id' | 'name'>, workouts: Workout[]): string | null => {
+const lastDoneFor = (template: Pick<WorkoutTemplate, 'id' | 'name'>, workouts: Workout[]): string | null => {
   const name = normalizeExerciseName(template.name);
   const match = workouts.find((workout) => (workout.template_id ? workout.template_id === template.id : normalizeExerciseName(workout.name) === name));
   return match?.started_at ?? null;

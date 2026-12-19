@@ -69,7 +69,7 @@ const styles = StyleSheet.create({
     borderRadius: Radius.pill,
     backgroundColor: Colors.heroBg,
   },
-  dayPillText: { ...Type.caption, fontSize: 12, color: Colors.heroText, fontFamily: 'Outfit_600SemiBold' },
+  dayPillText: { ...Type.caption, fontSize: 12, color: Colors.heroText, fontFamily: 'Inter_600SemiBold' },
   grid: { flexDirection: 'row', gap: Spacing.md, marginBottom: Spacing.sm },
   tile: {
     flex: 1,

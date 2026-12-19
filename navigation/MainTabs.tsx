@@ -4,8 +4,8 @@ import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } fr
 import { BottomTabBarProps, createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { BarChart2, BookOpen, CalendarDays, Plus, Sun } from 'lucide-react-native';
-import { MainTabParamList, PlanStackParamList } from '../types/navigation';
+import { BarChart2, CalendarDays, FolderKanban, Plus, Sun } from 'lucide-react-native';
+import { MainTabParamList, PlanStackParamList, ProjectsStackParamList } from '../types/navigation';
 import { Colors } from '../constants/colors';
 import { Motion } from '../constants/motion';
 import { dockShadow, heroShadow, Radius } from '../constants/spacing';
@@ -13,7 +13,9 @@ import { Type } from '../constants/typography';
 import { selection, soft } from '../lib/haptics';
 import { useReduceMotion } from '../hooks/useReduceMotion';
 import { TodayScreen } from '../features/today/TodayScreen';
-import { JournalScreen } from '../features/journal/JournalScreen';
+import { ProjectsScreen } from '../features/projects/ProjectsScreen';
+import { ProjectDetailScreen } from '../features/projects/ProjectDetailScreen';
+import { ProjectDocScreen } from '../features/projects/ProjectDocScreen';
 import { PlanScreen } from '../features/plan/PlanScreen';
 import { EventDetailScreen } from '../features/plan/EventDetailScreen';
 import { DatosScreen } from '../features/insights/DatosScreen';
@@ -21,6 +23,7 @@ import { openAddSheet } from '../components/add/AddSheet';
 
 const Tab = createBottomTabNavigator<MainTabParamList>();
 const PlanStack = createNativeStackNavigator<PlanStackParamList>();
+const ProjectsStack = createNativeStackNavigator<ProjectsStackParamList>();
 
 const stackOptions = {
   headerBackButtonDisplayMode: 'minimal' as const,
@@ -42,10 +45,18 @@ const PlanNavigator = () => (
   </PlanStack.Navigator>
 );
 
+const ProjectsNavigator = () => (
+  <ProjectsStack.Navigator screenOptions={stackOptions}>
+    <ProjectsStack.Screen name="ProjectsHomeScreen" component={ProjectsScreen} options={{ headerShown: false }} />
+    <ProjectsStack.Screen name="ProjectDetailScreen" component={ProjectDetailScreen} options={{ headerShown: false }} />
+    <ProjectsStack.Screen name="ProjectDocScreen" component={ProjectDocScreen} options={{ headerShown: false }} />
+  </ProjectsStack.Navigator>
+);
+
 const slots = [
   { name: 'Today' as const, label: 'Hoy', icon: Sun },
   { name: 'Plan' as const, label: 'Plan', icon: CalendarDays },
-  { name: 'Journal' as const, label: 'Diario', icon: BookOpen },
+  { name: 'Projects' as const, label: 'Proyectos', icon: FolderKanban },
   { name: 'Stats' as const, label: 'Datos', icon: BarChart2 },
 ];
 
@@ -175,7 +186,7 @@ export const MainTabs = () => {
     <Tab.Navigator screenOptions={tabScreenOptions} tabBar={renderTabBar}>
       <Tab.Screen name="Today" component={TodayScreen} />
       <Tab.Screen name="Plan" component={PlanNavigator} />
-      <Tab.Screen name="Journal" component={JournalScreen} />
+      <Tab.Screen name="Projects" component={ProjectsNavigator} />
       <Tab.Screen name="Stats" component={DatosScreen} />
     </Tab.Navigator>
   );

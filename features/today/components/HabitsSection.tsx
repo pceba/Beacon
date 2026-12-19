@@ -147,7 +147,7 @@ const styles = StyleSheet.create({
     borderRadius: Radius.pill,
     backgroundColor: Colors.workoutSoft,
   },
-  streakText: { ...tabular, fontFamily: 'Outfit_600SemiBold', fontSize: 11, lineHeight: 14, color: Colors.workout },
+  streakText: { ...tabular, fontFamily: 'Inter_600SemiBold', fontSize: 11, lineHeight: 14, color: Colors.workout },
   habitMeta: { ...Type.caption, fontSize: 12, color: Colors.text3 },
   week: { flexDirection: 'row', gap: 4 },
   dot: { width: 9, height: 9, borderRadius: 3.5 },

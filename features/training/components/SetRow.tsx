@@ -1,6 +1,6 @@
 import React, { memo, useCallback } from 'react';
 import { AccessibilityActionEvent, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import { Check } from 'lucide-react-native';
+import { Check, X } from 'lucide-react-native';
 import { SwipeRow } from '../../../components/ui/SwipeRow';
 import { Colors } from '../../../constants/colors';
 import { Radius } from '../../../constants/spacing';
@@ -106,13 +106,22 @@ export const SetRow = memo(({ exerciseId, set, index, anterior, isPr, handlers }
             {set.completed ? <Check color={Colors.surface} size={16} strokeWidth={3} /> : null}
           </View>
         </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Eliminar serie ${number}`}
+          hitSlop={6}
+          onPress={onDelete}
+          style={({ pressed }) => [styles.removeBtn, pressed ? styles.removePressed : null]}
+        >
+          <X color={Colors.text4} size={14} strokeWidth={2.2} />
+        </Pressable>
       </Pressable>
     </SwipeRow>
   );
 });
 
 // SERIE es más ancha que los 28 del diseño para que quepa la etiqueta en versalitas.
-export const SET_COLUMNS = { serie: 40, kg: 64, reps: 56, check: 44 } as const;
+export const SET_COLUMNS = { serie: 34, kg: 60, reps: 52, check: 40, remove: 28 } as const;
 
 const styles = StyleSheet.create({
   row: {
@@ -148,7 +157,7 @@ const styles = StyleSheet.create({
   },
   kg: { width: SET_COLUMNS.kg },
   reps: { width: SET_COLUMNS.reps },
-  proposed: { color: Colors.text4, fontFamily: 'Outfit_400Regular' },
+  proposed: { color: Colors.text4, fontFamily: 'Inter_400Regular' },
   check: { width: SET_COLUMNS.check, height: 44, alignItems: 'center', justifyContent: 'center' },
   box: {
     width: 28,
@@ -160,5 +169,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  boxDone: { backgroundColor: Colors.food, borderColor: Colors.food },
+  boxDone: { backgroundColor: Colors.success, borderColor: Colors.success },
+  removeBtn: { width: SET_COLUMNS.remove, height: 44, alignItems: 'center', justifyContent: 'center' },
+  removePressed: { opacity: 0.5 },
 });

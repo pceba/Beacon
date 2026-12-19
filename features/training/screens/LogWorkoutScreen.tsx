@@ -40,6 +40,7 @@ type StartDialog =
   | { kind: 'confirmDiscardWorkout'; workoutId: string };
 
 const CLOSED: StartDialog = { kind: 'closed' };
+const NO_ROUTINES: never[] = [];
 
 // Empezar (DESIGN.md §7.1): entreno en curso, empezar vacío, repetir, rutinas e historial.
 export const LogWorkoutScreen = () => {
@@ -65,7 +66,7 @@ export const LogWorkoutScreen = () => {
     () => (last.data ? { name: last.data.workout.name, startedAt: last.data.workout.started_at } : null),
     [last.data],
   );
-  const list = routines.data ?? [];
+  const list = routines.data ?? NO_ROUTINES;
   const selectedRoutineId = dialog.kind === 'routineMenu' || dialog.kind === 'confirmDeleteRoutine' ? dialog.routineId : null;
   const selected = selectedRoutineId ? list.find((routine) => routine.id === selectedRoutineId) ?? null : null;
 
@@ -192,7 +193,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Colors.heroBorder,
   },
-  heroBadgeText: { ...Type.caption, ...tabular, fontSize: 11.5, color: Colors.heroMuted, fontFamily: 'Outfit_600SemiBold' },
+  heroBadgeText: { ...Type.caption, ...tabular, fontSize: 11.5, color: Colors.heroMuted, fontFamily: 'Inter_600SemiBold' },
   heroTitle: { ...Type.headline, fontSize: 24, lineHeight: 29, letterSpacing: -0.5, color: Colors.heroText },
   heroSub: { ...Type.caption, fontSize: 13, color: Colors.heroMuted },
   note: { ...Type.caption, color: Colors.text3 },

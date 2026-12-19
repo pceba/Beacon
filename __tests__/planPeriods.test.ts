@@ -4,6 +4,7 @@ import {
   dayMarks,
   durationOf,
   endAfter,
+  isAnchorAtToday,
   MONTH_PAGES,
   MONTH_SPAN,
   monthAt,
@@ -143,5 +144,18 @@ describe('tasksForDay', () => {
     const undated = [task('free', false, null), task('high', false, '2026-10-21', 'high')];
     expect(tasksForDay(dated, undated, '2026-10-21', '2026-10-21').map((item) => item.id)).toEqual(['high', 'free', 'low', 'done']);
     expect(tasksForDay(dated, undated, '2026-10-22', '2026-10-21').map((item) => item.id)).toEqual(['high', 'low', 'done']);
+  });
+});
+
+describe('isAnchorAtToday', () => {
+  it('checks whether the visible period contains today for each view', () => {
+    expect(isAnchorAtToday('month', fromKey('2026-10-01'), '2026-10-21')).toBe(true);
+    expect(isAnchorAtToday('month', fromKey('2026-11-01'), '2026-10-21')).toBe(false);
+    expect(isAnchorAtToday('week', fromKey('2026-10-19'), '2026-10-21')).toBe(true);
+    expect(isAnchorAtToday('week', fromKey('2026-10-26'), '2026-10-21')).toBe(false);
+    expect(isAnchorAtToday('day', fromKey('2026-10-21'), '2026-10-21')).toBe(true);
+    expect(isAnchorAtToday('day', fromKey('2026-10-22'), '2026-10-21')).toBe(false);
+    expect(isAnchorAtToday('list', fromKey('2026-10-21'), '2026-10-21')).toBe(true);
+    expect(isAnchorAtToday('list', fromKey('2026-10-22'), '2026-10-21')).toBe(false);
   });
 });

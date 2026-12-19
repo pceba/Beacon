@@ -69,7 +69,7 @@ const styles = StyleSheet.create({
     maxWidth: '72%',
   },
   inspectDot: { width: 6, height: 6, borderRadius: 3 },
-  inspectText: { ...Type.caption, ...tabular, fontSize: 12, color: Colors.heroText, fontFamily: 'Outfit_600SemiBold' },
+  inspectText: { ...Type.caption, ...tabular, fontSize: 12, color: Colors.heroText, fontFamily: 'Inter_600SemiBold' },
   emptyChart: { height: 140, borderRadius: 14, backgroundColor: Colors.fill, alignItems: 'center', justifyContent: 'center', gap: 8, overflow: 'hidden' },
   goalLine: { position: 'absolute', left: 14, right: 14, top: 48, borderTopWidth: 1, borderColor: Colors.sleep, opacity: 0.45 },
   emptyTitle: { ...Type.bodyStrong, color: Colors.ink, backgroundColor: Colors.fill, paddingHorizontal: 8 },

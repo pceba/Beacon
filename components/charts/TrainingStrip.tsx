@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { memo, useCallback, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Colors } from '../../constants/colors';
 import { selection } from '../../lib/haptics';
@@ -15,13 +15,15 @@ type Props = {
   onInspect?: (label: string | null) => void;
 };
 
-export const TrainingStrip = ({ mode, days, bars, animateKey, hideTooltip = false, onInspect }: Props) => {
+export const TrainingStrip = memo(({ mode, days, bars, animateKey, hideTooltip = false, onInspect }: Props) => {
   const [selectedDay, setSelectedDay] = useState<number | null>(null);
 
   useEffect(() => {
     setSelectedDay(null);
     onInspect?.(null);
   }, [animateKey, mode, onInspect]);
+
+  const onBarSelect = useCallback((bar: ChartBar | null) => onInspect?.(bar ? bar.tooltip : null), [onInspect]);
 
   if (mode === 'bars') {
     return (
@@ -31,7 +33,7 @@ export const TrainingStrip = ({ mode, days, bars, animateKey, hideTooltip = fals
         selectedColor="#1631A3"
         animateKey={animateKey}
         hideTooltip={hideTooltip}
-        onSelect={(bar) => onInspect?.(bar ? bar.tooltip : null)}
+        onSelect={onBarSelect}
       />
     );
   }
@@ -66,7 +68,7 @@ export const TrainingStrip = ({ mode, days, bars, animateKey, hideTooltip = fals
       })}
     </View>
   );
-};
+});
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: 6 },
@@ -90,9 +92,9 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.heroBg,
     borderColor: Colors.heroBg,
   },
-  tag: { fontFamily: 'Outfit_600SemiBold', fontSize: 10.5, letterSpacing: 0.3, color: Colors.text4 },
+  tag: { fontFamily: 'Inter_600SemiBold', fontSize: 10.5, letterSpacing: 0.3, color: Colors.text4 },
   tagOn: { color: Colors.workout },
   tagSelected: { color: Colors.heroText },
-  letter: { fontFamily: 'Outfit_600SemiBold', fontSize: 11, color: Colors.text3 },
+  letter: { fontFamily: 'Inter_600SemiBold', fontSize: 11, color: Colors.text3 },
   letterOn: { color: Colors.ink },
 });
