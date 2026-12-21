@@ -5,8 +5,8 @@
 <h1 align="center">Beacon</h1>
 
 <p align="center">
-  Salud, hábitos, entreno, diario y tareas en un solo espacio sereno.<br>
-  App personal para Android (HyperOS) y Web, con Claude conectado por MCP para registrar y planificar hablando.
+  Salud, hábitos, entreno, proyectos y tareas en un solo espacio sereno.<br>
+  App personal para Android (HyperOS) y Web, con Claude por MCP y asistente IA opcional mediante Edge Functions.
 </p>
 
 <p align="center">
@@ -16,35 +16,35 @@
   <img src="docs/screenshots/ajustes.png" width="200" alt="Pantalla Ajustes">
 </p>
 
-> **Para agentes y colaboradores:** consulta [PROGRESS.md](PROGRESS.md) para ver el estado exacto del proyecto, el historial de mejoras, el sistema visual actual y el plan de continuidad UX/UI.
+> **Para agentes y colaboradores:** consulta [PROGRESS.md](PROGRESS.md) para ver el estado exacto del proyecto, el historial de mejoras, el sistema visual actual y las restricciones del repositorio.
 
 ---
 
 ## Qué hace
 
-- **Hoy**: cabecera arquitectónica en obsidiana con `BeaconRing` vivo, resumen calculado en el dispositivo (`utils/dayBrief.ts`), tablero 2×2 (agua con suma `+250` y resta por pulsación larga + Deshacer, sueño, movimiento, comida con objetivo opcional de proteína), hábitos con racha y edición + relleno de los últimos 7 días, ánimo diario y tareas con borrado deslizando + Deshacer.
+- **Hoy**: cabecera arquitectónica en obsidiana con `BeaconRing` vivo, resumen calculado en el dispositivo (`utils/dayBrief.ts`), tablero 2×2 (agua con suma `+250` y resta por pulsación larga + Deshacer, sueño, movimiento, comida con objetivo opcional de proteína), hábitos con racha, edición y relleno de los últimos 7 días, ánimo diario y tareas con borrado deslizando + Deshacer.
 - **Bienvenida inicial**: flujo obsidiana de 3 pasos para usuarios nuevos (nombre, objetivos diarios y hábitos iniciales) sin interrumpir a usuarios con datos previos.
-- **Plan**: calendario completo con vistas **Mes**, **Semana** (en tarjeta cerámica con horas y pull-to-refresh), **Día** y **Lista**. Permite crear y editar eventos (con hora de fin) y tareas (con selector de fecha, chips rápidos y prioridad).
-- **Entreno**: rutinas editables, sesión en vivo con telemetría obsidiana (series completadas, volumen en kg, récords PR), barra de descanso flotante, selector de ejercicios con chips numerados, historial paginado y progreso de fuerza (`1RM estimado` y `peso máximo`) con gráfica interactiva.
-- **Diario**: reflexiones (con estado de ánimo y etiquetas `#tag`), notas rápidas, vista unificada **Todo**, búsqueda sin distinción de tildes, filtrado por `#tag` y edición/borrado con Deshacer.
-- **Datos**: KPIs por periodo (**Semana**, **Mes**, **3 meses**), motor local de **Patrones** (correlaciones reales calculadas en el dispositivo sin IA externa), gráficas interactivas con inspección táctil en cabecera (**Sueño**, **Peso**, **Entrenos**) y matriz de hábitos.
+- **Plan**: calendario completo con vistas **Mes**, **Semana** (en tarjeta con horas y pull-to-refresh), **Día** y **Lista**. Permite crear y editar eventos (con hora de fin) y tareas (con selector de fecha, chips rápidos y prioridad).
+- **Entreno**: rutinas editables, sesión en vivo con telemetría (series completadas, volumen en kg, récords PR), motor local de **Sobrecarga Progresiva** (`progressionEngine.ts`) que sugiere repeticiones/carga por ejercicio, borrado directo de series, selector de ejercicios con chips numerados, historial paginado y progreso de fuerza (`1RM estimado` y `peso máximo`) con gráfica interactiva.
+- **Proyectos** (estilo Notion): nuevo espacio en el dock principal (`Hoy · Plan · + · Proyectos · Datos`) con Hub, Bandeja de entrada y 4 vistas por proyecto (**Resumen**, **Docs** con checklists interactivas y `#tags`, **Tareas** con estados y **Fuentes** con enlaces, Claude MCP y Webhook `?webhook=1`). Incluye puente bidireccional **Proyectos ↔ Hoy** para agendar tareas de proyecto en el día y sincronizar su estado.
+- **Nutrición y escáner de etiquetas**: registro de comidas con objetivo opcional de proteína y escáner mediante cámara o galería (`expo-image-picker` + Edge Function `nutrition-scan`), ajuste en vivo de gramos consumidos y parser local offline (incl. conversión kJ → kcal).
+- **Datos**: KPIs por periodo (**Semana**, **Mes**, **3 meses**), motor local de **Patrones** (correlaciones reales calculadas en el dispositivo), gráficas interactivas con inspección táctil en cabecera (**Sueño**, **Peso**, **Entrenos**) y matriz de hábitos.
 - **Resumen semanal**: domingo y lunes en `Hoy`, comparando la semana frente a la anterior.
-- **Hoja `+` (Añadir)**: panel rápido en obsidiana arquitectónica con cápsula de agua (`+250`, `+500`, `+1 L`), tablero 2×2 espejo de `Hoy` y accesos rápidos de Plan y Diario.
+- **Hoja `+` (Añadir)**: panel rápido en obsidiana arquitectónica con cápsula de agua (`+250`, `+500`, `+1 L`), tablero 2×2 espejo de `Hoy` y accesos rápidos de Plan y Nota.
 - **Recordatorios inteligentes**: avisos locales de agua, hábitos, tareas y resumen del domingo que omiten el aviso de hoy automáticamente si ya cumpliste el objetivo antes de la hora programada.
-- **Copia de seguridad y sincronización**: funcionamiento sin conexión con respaldo local, sincronización automática con Supabase al volver la red, estado de almacenamiento visible en `Ajustes` y exportación completa en **JSON** (descarga en Web, hoja de compartir en móvil o copiar al portapapeles).
-- **Claude por MCP**: desde `claude.ai` puedes hablar con Beacon para leer tu día o registrar agua, comidas, sueño, peso, entrenos, tareas, eventos, notas y reflexiones.
+- **Copia de seguridad completa y restauración JSON**: funcionamiento sin conexión con respaldo local (`lib/localStore.ts`), sincronización automática con Supabase al volver la red, exportación **JSON** completa (incluye tablas hijas de entreno: `workout_exercises`, `workout_sets` y `workout_template_exercises`), **restauración validada desde JSON** (archivo en Web o portapapeles en móvil) con confirmación previa y confirmación antes de cargar datos de prueba.
+- **Asistente IA opcional y Claude por MCP**: `GeminiSheet` conectado a la Edge Function `beacon-ai` con el contexto de hoy y del proyecto activo (sin claves en el cliente), y servidor MCP remoto (`lifepp-mcp`) para hablar con Beacon desde `claude.ai`.
 
 ---
 
-## Guía de estilo visual (Beacon Atelier)
+## Guía de estilo visual (Obsidiana + Piedra marfil)
 
 | Elemento | Especificación |
 |---|---|
-| Superficies | Porcelana clara `#F2F4F8` (lienzo) + cerámica blanca `#FFFFFF` con borde hairline `rgba(15, 19, 26, 0.06)` |
-| Cabeceras y acentos clave | Obsidiana `#11151E` (`HeroCard`, `AddSheet`, dock `+`, `Toast`, `RestBar`) con aura radial cobalto `#4C73FF` |
-| Color único de marca | **Azul Cobalto Beacon `#2448D8`** (`#EBF0FF` suave; `#93B4FF` sobre obsidiana). Sin colores pastel/arcoíris por categoría |
+| Superficies | Piedra marfil `#F8F7F4` (lienzo) + tarjeta blanca `#FFFFFF` con borde hairline `rgba(18, 17, 14, 0.08)` |
+| Cabeceras y acentos clave | Obsidiana `#0E121A` (`HeroCard`, `AddSheet`, dock `+`, `Toast`) con acento `#11151E` y plata fría (`#94A3B8` / `#E2E8F0`) |
 | Estados semánticos | Reservados únicamente a feedback real: `success` `#136D42`, `warning` `#B87A14`, `danger` `#B82A20` |
-| Tipografía | `Outfit` (Regular / Medium / SemiBold) con números tabulares (`tabular-nums`) en métricas y temporizadores |
+| Tipografía | `Inter` (Regular / Medium / SemiBold, importada por subpath) con números tabulares (`tabular-nums`) en métricas |
 | Movimiento y hápticos | Reanimated 4 (`constants/motion.ts`), respetando `useReduceMotion`, + `lib/haptics.ts` |
 | Logo | Anillo de 7 tramos (4 encendidos) con destello radial inferior (**Faro Inferior**) en `BeaconMark.tsx` y `assets/` |
 
@@ -54,10 +54,10 @@
 
 | Parte | Qué usa |
 |---|---|
-| App | Expo SDK 54, React Native 0.81, TypeScript, React Navigation 7, TanStack Query 5, Reanimated 4, Gesture Handler, `react-native-svg`, Lucide Icons |
+| App | Expo SDK 54, React Native 0.81, TypeScript, React Navigation 7, TanStack Query 5, Reanimated 4, Gesture Handler, `react-native-svg`, `expo-image-picker`, Lucide Icons |
 | Estado | Máquinas de estado explícitas sin dependencias (`lib/machine.ts`, `*Machine.ts`, ver [docs/STATE_MACHINES.md](docs/STATE_MACHINES.md)) |
-| Datos | Supabase (PostgreSQL con RLS `user_id = auth.uid()`), sesión anónima y fallback local en `lib/localStore.ts` |
-| Claude | Servidor MCP remoto (Streamable HTTP) como Edge Function `lifepp-mcp` |
+| Datos | Supabase (PostgreSQL con RLS `user_id = auth.uid()`, 7 migraciones consolidadas en `supabase/setup.sql`), sesión anónima y fallback local en `lib/localStore.ts` |
+| Edge Functions | `lifepp-mcp` (servidor MCP remoto / webhook), `beacon-ai` (asistente IA) y `nutrition-scan` (escáner de etiquetas) |
 | Builds | EAS Build (APK `preview`) y EAS Update (canal `preview`) |
 
 ---
@@ -65,28 +65,30 @@
 ## Estructura
 
 ```
-App.tsx                        arranque, fuentes Outfit, ErrorBoundary y proveedores
-navigation/                    dock flotante (Hoy, Plan, +, Diario, Datos) y pila de modales
+App.tsx                        arranque, fuentes Inter, ErrorBoundary y proveedores
+navigation/                    dock flotante (Hoy, Plan, +, Proyectos, Datos) y pila de modales
 features/
   today/                       pantalla Hoy, tablero 2×2, hábitos, ánimo, tareas, WelcomeSheet
   plan/                        calendario (Mes, Semana, Día, Lista), eventos y máquina de navegación
-  journal/                     Diario, búsqueda y filtrado por #tag (journalFilter.ts)
+  projects/                    Proyectos estilo Notion, Docs con checklists, puente Proyectos ↔ Hoy
   insights/                    Datos, KPIs, motor local de Patrones (buildPatterns.ts) y secciones
-  training/                    entreno en vivo, rutinas, historial, selector y máquinas de sesión/descanso
+  training/                    entreno en vivo, rutinas, historial, sobrecarga progresiva y máquinas de sesión
+  nutrition/                   escáner nutricional y parser local offline
+  ai/                          GeminiSheet y ejecución de acciones de IA
 screens/
   log/                         Comida, Sueño, Cuerpo/Peso y Progreso por ejercicio
-  modals/                      Ajustes, Hábito, Reflexión, Nota y Tarea (creación y edición)
+  modals/                      Ajustes (con backup/restauración), Hábito, Nota y Tarea
 components/
   add/                         hoja rápida Añadir en obsidiana (AddSheet.tsx)
   charts/                      ColumnChart, LineChart, Sparkline, HabitGrid, TrainingStrip
-  ui/                          HeroCard, BeaconRing, BeaconMark, Card, Button, Sheet, Toast, Segmented…
+  ui/                          HeroCard, BeaconRing, BeaconMark, Card, Button, Sheet, Toast, SearchField…
 constants/                     colors.ts, typography.ts, spacing.ts, motion.ts, habits.ts
-services/                      servicios por tabla, preferencias, recordatorios inteligentes, export JSON, sync
+services/                      servicios por tabla, preferencias, recordatorios, backup/restore JSON, sync, IA
 lib/                           cliente Supabase con fallback local, syncState, machine, query, haptics, toast
 utils/                         dayBrief, exerciseProgress, streak, weeklySummary, fechas y formato
-__tests__/                     16 suites Jest (118 tests) sobre lógica pura, máquinas y motor local
+__tests__/                     20 suites Jest (135 tests) sobre lógica pura, máquinas, backup y motor local
 docs/                          DESIGN.md, STATE_MACHINES.md, DEPLOY.md, PERF.md, mockups y capturas
-supabase/                      esquema, migraciones, seeds y Edge Function lifepp-mcp
+supabase/                      schema.sql, setup.sql, 7 migraciones, seeds y Edge Functions
 ```
 
 ---
@@ -98,7 +100,7 @@ npm ci
 npm run web               # vista previa instantánea en el navegador (http://localhost:8081)
 npx expo start            # Expo Go o dispositivo Android
 npm run typecheck         # comprobación estricta de TypeScript (0 errores)
-npm test                  # 16 suites Jest (118 tests)
+npm test                  # 20 suites Jest (135 tests)
 npm run build:web         # export de producción web en dist/
 ```
 
@@ -138,4 +140,4 @@ La app se llamó Capalot y después Lifepp. Estos identificadores internos deben
 - Slug y proyecto Expo (`lifepp`).
 - Claves de almacenamiento `lifepp_*` (contienen preferencias, recordatorios y base local).
 - Edge Function `lifepp-mcp` (su URL vive en el enlace del conector de Claude).
-- Sin llamadas a APIs externas de IA ni de nutrición desde la app; todo cálculo de resúmenes y patrones es 100 % local.
+- Ninguna clave de API de IA en el cliente: `beacon-ai` y `nutrition-scan` corren en Supabase Edge Functions, mientras que `buildPatterns`, `dayBrief` y `progressionEngine` se calculan 100 % en el dispositivo.
