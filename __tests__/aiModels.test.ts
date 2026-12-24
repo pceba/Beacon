@@ -18,5 +18,10 @@ describe('aiModels', () => {
     expect(describeAction({ type: 'add_task', title: 'Llamar fisio' })).toBe('Tarea: Llamar fisio');
     expect(describeAction({ type: 'create_project', title: 'Beacon v2' })).toBe('Proyecto: Beacon v2');
     expect(describeAction({ type: 'add_project_item', kind: 'doc', title: 'Spec' })).toBe('Doc: Spec');
+    expect(describeAction({ type: 'complete_habit', habit_name: 'Meditar 10 min' })).toBe('Hábito completado: Meditar 10 min');
+    expect(describeAction({ type: 'log_workout_set', exercise_name: 'Press banca', reps: 8, weight_kg: 80 })).toBe(
+      'Serie: Press banca (8 reps · 80 kg)',
+    );
+    expect(describeAction({ type: 'log_workout_set', exercise_name: 'Dominadas', reps: 12 })).toBe('Serie: Dominadas (12 reps)');
   });
 });

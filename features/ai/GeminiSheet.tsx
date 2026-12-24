@@ -1,7 +1,7 @@
 import React, { memo, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
-import { ArrowUp, Check, ChevronDown, Image as ImageIcon, RotateCcw, Sparkles, X } from 'lucide-react-native';
+import { ArrowUp, Check, ChevronDown, Image as ImageIcon, Mic, RotateCcw, Sparkles, Square, Volume2, VolumeX, X } from 'lucide-react-native';
 import { Sheet } from '../../components/ui/Sheet';
 import { Colors } from '../../constants/colors';
 import { Radius } from '../../constants/spacing';
@@ -12,6 +12,13 @@ import { askBeaconAi, getSelectedAiModel, setSelectedAiModel } from '../../servi
 import { extractBase64FromAsset } from '../nutrition/nutritionScan';
 import { DEFAULT_GEMINI_MODEL, GEMINI_MODELS, modelShortLabel } from './aiModels';
 import { executeAiActions } from './executeAiActions';
+import {
+  cancelVoiceRecording,
+  startVoiceRecording,
+  stopVoiceRecording,
+  type RecordedAudio,
+} from './voiceRecorder';
+import { getTtsEnabled, setTtsEnabled, speakReply, stopSpeaking } from './voiceSpeech';
 
 type SheetState = {
   open: boolean;
@@ -39,6 +46,8 @@ export const openGeminiSheet = (opts?: { projectId?: string | null; projectTitle
 };
 
 const closeGeminiSheet = () => {
+  stopSpeaking();
+  void cancelVoiceRecording();
   if (!store.open) return;
   store = { ...store, open: false };
   emit();
@@ -51,6 +60,13 @@ type Message = {
   executed?: string[];
   model?: string;
   hasImage?: boolean;
+  hasVoice?: boolean;
+};
+
+const formatRecordingTime = (seconds: number): string => {
+  const mins = Math.floor(seconds / 60);
+  const secs = seconds % 60;
+  return `${mins}:${secs < 10 ? '0' : ''}${secs}`;
 };
 
 const TODAY_PROMPTS = [
@@ -74,11 +90,45 @@ const GeminiSheetBody = memo(({ projectId, projectTitle }: { projectId: string |
   const [draft, setDraft] = useState('');
   const [attachedImage, setAttachedImage] = useState<{ base64: string; mimeType: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [ttsEnabled, setTtsEnabledState] = useState(true);
+  const [recording, setRecording] = useState(false);
+  const [recordingSeconds, setRecordingSeconds] = useState(0);
   const scrollRef = useRef<ScrollView>(null);
+  const ttsEnabledRef = useRef(true);
+  const recordingActiveRef = useRef(false);
+  const recordingTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  const clearRecordingTimer = () => {
+    if (recordingTimerRef.current !== null) {
+      clearInterval(recordingTimerRef.current);
+      recordingTimerRef.current = null;
+    }
+  };
 
   useEffect(() => {
     void getSelectedAiModel().then(setModel);
+    void getTtsEnabled().then((enabled) => {
+      ttsEnabledRef.current = enabled;
+      setTtsEnabledState(enabled);
+    });
+    return () => {
+      clearRecordingTimer();
+      recordingActiveRef.current = false;
+      stopSpeaking();
+      void cancelVoiceRecording();
+    };
   }, []);
+
+  const onToggleTts = async () => {
+    selection();
+    const next = !ttsEnabled;
+    ttsEnabledRef.current = next;
+    setTtsEnabledState(next);
+    if (!next) {
+      stopSpeaking();
+    }
+    await setTtsEnabled(next);
+  };
 
   const onSelectModel = async (nextId: string) => {
     selection();
@@ -90,6 +140,7 @@ const GeminiSheetBody = memo(({ projectId, projectTitle }: { projectId: string |
 
   const onResetChat = () => {
     selection();
+    stopSpeaking();
     setMessages([]);
     setInteractionId(null);
     setAttachedImage(null);
@@ -154,6 +205,9 @@ const GeminiSheetBody = memo(({ projectId, projectTitle }: { projectId: string |
           model: result.model,
         },
       ]);
+      if (ttsEnabledRef.current && result.reply) {
+        speakReply(result.reply);
+      }
       requestAnimationFrame(() => scrollRef.current?.scrollToEnd({ animated: true }));
     } catch (error) {
       console.error(error);
@@ -170,6 +224,129 @@ const GeminiSheetBody = memo(({ projectId, projectTitle }: { projectId: string |
     } finally {
       setBusy(false);
     }
+  };
+
+  const onSendAudio = async (audio: RecordedAudio) => {
+    if (busy) return;
+    const currentImage = attachedImage;
+    setAttachedImage(null);
+
+    const userMsgId = `u-${Date.now()}`;
+    const userMsg: Message = {
+      id: userMsgId,
+      role: 'user',
+      text: 'Mensaje de voz',
+      hasImage: Boolean(currentImage),
+      hasVoice: true,
+    };
+    setMessages((prev) => [...prev, userMsg]);
+    setBusy(true);
+    requestAnimationFrame(() => scrollRef.current?.scrollToEnd({ animated: true }));
+
+    try {
+      const result = await askBeaconAi({
+        prompt: '',
+        model,
+        previousInteractionId: interactionId,
+        activeProjectId: projectId,
+        imageBase64: currentImage?.base64 ?? null,
+        mimeType: currentImage?.mimeType ?? null,
+        audioBase64: audio.base64,
+        audioMimeType: audio.mimeType,
+      });
+      const executed = await executeAiActions(result.actions, projectId);
+      if (executed.length > 0) success();
+      else light();
+
+      setInteractionId(result.interactionId);
+      const transcript = result.transcript?.trim();
+      setMessages((prev) => [
+        ...prev.map((m) => (m.id === userMsgId && transcript ? { ...m, text: transcript } : m)),
+        {
+          id: `a-${Date.now()}`,
+          role: 'assistant',
+          text: result.reply,
+          executed,
+          model: result.model,
+        },
+      ]);
+      if (ttsEnabledRef.current && result.reply) {
+        speakReply(result.reply);
+      }
+      requestAnimationFrame(() => scrollRef.current?.scrollToEnd({ animated: true }));
+    } catch (error) {
+      console.error(error);
+      const msg = error instanceof Error ? error.message : 'No se ha podido contactar con Gemini.';
+      toast.show({ message: msg, kind: 'error' });
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `e-${Date.now()}`,
+          role: 'assistant',
+          text: `No se pudo completar: ${msg}`,
+        },
+      ]);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const finishVoiceRecording = async () => {
+    if (!recordingActiveRef.current) return;
+    recordingActiveRef.current = false;
+    clearRecordingTimer();
+    setRecording(false);
+    setRecordingSeconds(0);
+
+    try {
+      const audio = await stopVoiceRecording();
+      if (audio) {
+        await onSendAudio(audio);
+      }
+    } catch (error) {
+      console.error(error);
+      const msg = error instanceof Error ? error.message : 'No se pudo procesar la grabación de voz.';
+      toast.show({ message: msg, kind: 'error' });
+    }
+  };
+
+  const onStartVoice = async () => {
+    if (busy || recordingActiveRef.current) return;
+    stopSpeaking();
+    light();
+    recordingActiveRef.current = true;
+    setRecording(true);
+    setRecordingSeconds(0);
+
+    try {
+      await startVoiceRecording({
+        onMaxDuration: () => {
+          void finishVoiceRecording();
+        },
+      });
+      if (!recordingActiveRef.current) return;
+      clearRecordingTimer();
+      recordingTimerRef.current = setInterval(() => {
+        setRecordingSeconds((s) => s + 1);
+      }, 1000);
+    } catch (error) {
+      recordingActiveRef.current = false;
+      clearRecordingTimer();
+      setRecording(false);
+      setRecordingSeconds(0);
+      const msg = error instanceof Error ? error.message : 'No se pudo iniciar la grabación de voz.';
+      toast.show({ message: msg, kind: 'error' });
+    }
+  };
+
+  const onCancelVoice = async () => {
+    if (!recordingActiveRef.current) return;
+    recordingActiveRef.current = false;
+    clearRecordingTimer();
+    setRecording(false);
+    setRecordingSeconds(0);
+    selection();
+    await cancelVoiceRecording();
   };
 
   const suggestions = projectId ? PROJECT_PROMPTS : TODAY_PROMPTS;
@@ -196,6 +373,18 @@ const GeminiSheetBody = memo(({ projectId, projectTitle }: { projectId: string |
           </Pressable>
         </View>
         <View style={styles.headActions}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={ttsEnabled ? 'Silenciar voz' : 'Activar voz'}
+            onPress={() => void onToggleTts()}
+            style={({ pressed }) => [styles.iconBtn, pressed ? styles.pressed : null]}
+          >
+            {ttsEnabled ? (
+              <Volume2 color={Colors.accentHero} size={15} strokeWidth={2.2} />
+            ) : (
+              <VolumeX color={Colors.heroMuted} size={15} strokeWidth={2.2} />
+            )}
+          </Pressable>
           {messages.length > 0 ? (
             <Pressable
               accessibilityRole="button"
@@ -282,6 +471,12 @@ const GeminiSheetBody = memo(({ projectId, projectTitle }: { projectId: string |
         ) : (
           messages.map((msg) => (
             <View key={msg.id} style={[styles.bubble, msg.role === 'user' ? styles.bubbleUser : styles.bubbleAi]}>
+              {msg.hasVoice ? (
+                <View style={styles.voiceTagRow}>
+                  <Mic color={Colors.text3} size={11} strokeWidth={2.4} />
+                  <Text style={styles.imageTag}>Voz</Text>
+                </View>
+              ) : null}
               {msg.hasImage ? <Text style={styles.imageTag}>Imagen adjunta</Text> : null}
               <Text style={[styles.bubbleText, msg.role === 'user' ? styles.bubbleUserText : null]}>{msg.text}</Text>
               {msg.executed && msg.executed.length > 0 ? (
@@ -304,6 +499,23 @@ const GeminiSheetBody = memo(({ projectId, projectTitle }: { projectId: string |
           </View>
         ) : null}
       </ScrollView>
+
+      {recording ? (
+        <View style={styles.recordingBar}>
+          <View style={styles.recordingDot} />
+          <Text style={styles.recordingText}>Grabando… suelta para enviar</Text>
+          <Text style={styles.recordingTime}>{formatRecordingTime(recordingSeconds)}</Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Cancelar grabación"
+            onPress={() => void onCancelVoice()}
+            hitSlop={8}
+            style={({ pressed }) => [styles.recordingCancelBtn, pressed ? styles.pressed : null]}
+          >
+            <X color={Colors.heroText} size={14} strokeWidth={2.4} />
+          </Pressable>
+        </View>
+      ) : null}
 
       {attachedImage ? (
         <View style={styles.attachedBar}>
@@ -333,6 +545,25 @@ const GeminiSheetBody = memo(({ projectId, projectTitle }: { projectId: string |
           returnKeyType="send"
           style={styles.input}
         />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={recording ? 'Soltar para enviar voz' : 'Mantén pulsado para hablar'}
+          disabled={busy}
+          onPressIn={() => void onStartVoice()}
+          onPressOut={() => void finishVoiceRecording()}
+          style={({ pressed }) => [
+            styles.micBtn,
+            recording ? styles.micBtnRecording : null,
+            busy ? styles.sendBtnOff : null,
+            pressed ? styles.pressed : null,
+          ]}
+        >
+          {recording ? (
+            <Square color="#FFFFFF" size={14} strokeWidth={2.4} fill="#FFFFFF" />
+          ) : (
+            <Mic color={Colors.heroText} size={16} strokeWidth={2.3} />
+          )}
+        </Pressable>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Enviar"
@@ -451,6 +682,7 @@ const styles = StyleSheet.create({
   },
   bubbleText: { ...Type.body, fontSize: 14.5, lineHeight: 21, color: Colors.heroText },
   bubbleUserText: { color: Colors.heroBg },
+  voiceTagRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   imageTag: { ...Type.caption, fontSize: 11, color: Colors.text3, fontFamily: 'Inter_600SemiBold' },
   actionsList: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 2 },
   actionChip: {
@@ -467,6 +699,33 @@ const styles = StyleSheet.create({
   actionChipText: { ...Type.caption, fontSize: 11.5, color: '#A7F3D0', fontFamily: 'Inter_600SemiBold' },
   thinkingRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   thinkingText: { ...Type.caption, fontSize: 12.5, color: Colors.heroMuted },
+  recordingBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: Radius.pill,
+    backgroundColor: 'rgba(239, 68, 68, 0.16)',
+    borderWidth: 1,
+    borderColor: 'rgba(248, 113, 113, 0.35)',
+  },
+  recordingDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: '#EF4444',
+  },
+  recordingText: { ...Type.caption, fontSize: 12, color: Colors.heroText, flex: 1, fontFamily: 'Inter_600SemiBold' },
+  recordingTime: { ...Type.caption, fontSize: 12, color: '#FCA5A5', fontFamily: 'Inter_600SemiBold' },
+  recordingCancelBtn: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: 'rgba(255,255,255,0.12)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   attachedBar: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -490,6 +749,20 @@ const styles = StyleSheet.create({
   },
   attachBtn: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center' },
   input: { flex: 1, minHeight: 38, ...Type.body, fontSize: 14.5, color: Colors.heroText, paddingVertical: 0 },
+  micBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: 'rgba(255,255,255,0.10)',
+    borderWidth: 1,
+    borderColor: Colors.heroBorder,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  micBtnRecording: {
+    backgroundColor: '#EF4444',
+    borderColor: '#F87171',
+  },
   sendBtn: {
     width: 34,
     height: 34,

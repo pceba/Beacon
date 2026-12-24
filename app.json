@@ -50,6 +50,12 @@
           "photosPermission": "Beacon accede a tus fotos para leer etiquetas nutricionales guardadas."
         }
       ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Beacon usa el micrófono para enviar comandos de voz a Gemini."
+        }
+      ],
       "@react-native-community/datetimepicker"
     ],
     "extra": {

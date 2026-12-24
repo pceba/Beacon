@@ -3,10 +3,12 @@ import { AI_MODEL_KEY, BeaconAiAction, normalizeModelId } from '../features/ai/a
 import { getStored, setStored } from '../lib/storage';
 import { keyOf } from '../utils/dates';
 import { getCurrentUserId } from './authService';
+import { getHabitLogs, getHabits } from './habitService';
 import { getNutritionLogs } from './nutritionService';
 import { getProjectById, getProjectItems, getProjects } from './projectService';
 import { getOpenTasks } from './taskService';
 import { getWaterLog } from './waterService';
+import { getActiveWorkout, getWorkoutSession } from './workoutService';
 
 export const getSelectedAiModel = async (): Promise<string> => normalizeModelId(await getStored(AI_MODEL_KEY));
 
@@ -18,6 +20,7 @@ export const setSelectedAiModel = async (modelId: string): Promise<string> => {
 
 export type AiTurnResult = {
   reply: string;
+  transcript: string | null;
   actions: BeaconAiAction[];
   interactionId: string | null;
   model: string;
@@ -32,12 +35,20 @@ export const collectBeaconContext = async (activeProjectId?: string | null): Pro
   const endOfDay = new Date(now);
   endOfDay.setHours(23, 59, 59, 999);
 
-  const [water, meals, tasks, projects] = await Promise.all([
+  const [water, meals, tasks, projects, habits, habitLogs, activeWorkout] = await Promise.all([
     getWaterLog(userId, now).catch(() => null),
     getNutritionLogs(userId, { from: startOfDay.toISOString(), to: endOfDay.toISOString() }).catch(() => []),
     getOpenTasks(userId).catch(() => []),
     getProjects(userId).catch(() => []),
+    getHabits(userId).catch(() => []),
+    getHabitLogs(userId, { from: today, to: today }).catch(() => []),
+    getActiveWorkout(userId).catch(() => null),
   ]);
+
+  const completedHabitIds = new Set(habitLogs.filter((log) => log.completed).map((log) => log.habit_id));
+  const activeSession = activeWorkout
+    ? await getWorkoutSession(userId, activeWorkout.id).catch(() => null)
+    : null;
 
   const context: Record<string, unknown> = {
     today,
@@ -46,6 +57,14 @@ export const collectBeaconContext = async (activeProjectId?: string | null): Pro
     protein_today_g: meals.reduce((sum, m) => sum + (m.protein_g ?? 0), 0),
     open_tasks: tasks.slice(0, 12).map((t) => ({ id: t.id, title: t.title, deadline: t.deadline, priority: t.priority })),
     projects: projects.slice(0, 10).map((p) => ({ id: p.id, title: p.title, status: p.status, summary: p.summary })),
+    habits: habits.slice(0, 20).map((h) => ({ id: h.id, name: h.name, completed_today: completedHabitIds.has(h.id) })),
+    active_workout: activeWorkout
+      ? {
+          id: activeWorkout.id,
+          name: activeWorkout.name,
+          exercises: (activeSession?.exercises ?? []).map((e) => ({ name: e.exercise_name, sets_count: e.sets.length })),
+        }
+      : null,
   };
 
   if (activeProjectId) {
@@ -75,12 +94,14 @@ export const collectBeaconContext = async (activeProjectId?: string | null): Pro
 };
 
 export const askBeaconAi = async (input: {
-  prompt: string;
+  prompt?: string;
   model: string;
   previousInteractionId?: string | null;
   activeProjectId?: string | null;
   imageBase64?: string | null;
   mimeType?: string | null;
+  audioBase64?: string | null;
+  audioMimeType?: string | null;
 }): Promise<AiTurnResult> => {
   const context = await collectBeaconContext(input.activeProjectId);
   const response = await fetch(`${SUPABASE_URL}/functions/v1/beacon-ai`, {
@@ -91,12 +112,14 @@ export const askBeaconAi = async (input: {
       Authorization: `Bearer ${SUPABASE_PUBLISHABLE_KEY}`,
     },
     body: JSON.stringify({
-      prompt: input.prompt,
+      prompt: input.prompt ?? '',
       model: normalizeModelId(input.model),
       previousInteractionId: input.previousInteractionId ?? null,
       context,
       imageBase64: input.imageBase64 ?? null,
       mimeType: input.mimeType ?? null,
+      audioBase64: input.audioBase64 ?? null,
+      audioMimeType: input.audioMimeType ?? null,
     }),
   });
 
@@ -104,6 +127,7 @@ export const askBeaconAi = async (input: {
     ok?: boolean;
     error?: string;
     reply?: string;
+    transcript?: string;
     actions?: BeaconAiAction[];
     interactionId?: string | null;
     model?: string;
@@ -115,6 +139,7 @@ export const askBeaconAi = async (input: {
 
   return {
     reply: body.reply ?? '',
+    transcript: typeof body.transcript === 'string' && body.transcript.trim() ? body.transcript.trim() : null,
     actions: Array.isArray(body.actions) ? body.actions : [],
     interactionId: body.interactionId ?? null,
     model: body.model ?? input.model,

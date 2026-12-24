@@ -3,6 +3,7 @@
 // Devuelve respuestas en español + acciones estructuradas que la app ejecuta en local/Supabase.
 
 import { GoogleGenAI } from 'npm:@google/genai@^3.5.0';
+import { SYSTEM_INSTRUCTION, RESPONSE_SCHEMA } from './prompt.mjs';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -18,54 +19,6 @@ const json = (status: number, body: unknown) =>
 
 const DEFAULT_MODEL = 'gemini-4-hydrogen';
 const MODEL_RE = /^[a-z0-9][a-z0-9._-]{2,64}$/i;
-
-const SYSTEM_INSTRUCTION = [
-  'Eres el asistente integrado dentro de Beacon, la app personal de salud, hábitos, entreno, tareas y proyectos de Pablo.',
-  'Responde siempre en español natural, directo, sereno y conciso (sin adornos artificiales ni exclamaciones infantiles).',
-  'Recibirás un resumen JSON del contexto actual del usuario (su día de hoy y sus proyectos).',
-  'Si el usuario te pide registrar agua, anotar una comida, crear tareas diarias, crear un proyecto o añadir documentos/tareas/enlaces a un proyecto, incluye los objetos correspondientes en el array "actions".',
-  'Si el usuario solo pregunta, analiza o pide consejo, devuelve "actions": [].',
-  'Cuando crees un documento en un proyecto y tenga pasos accionables, usa líneas "- [ ] ..." para que aparezcan como checklist interactiva en Beacon.',
-  'No inventes datos que no estén en el contexto.',
-].join(' ');
-
-const RESPONSE_SCHEMA = {
-  type: 'object',
-  properties: {
-    reply: { type: 'string', description: 'Respuesta clara y concisa para el usuario en español' },
-    actions: {
-      type: 'array',
-      description: 'Acciones concretas a ejecutar en Beacon (vacío si solo es consulta)',
-      items: {
-        type: 'object',
-        properties: {
-          type: {
-            type: 'string',
-            enum: ['log_water', 'log_meal', 'add_task', 'create_project', 'add_project_item'],
-          },
-          ml: { type: 'number', description: 'Para log_water (ej. 250, 500)' },
-          name: { type: 'string', description: 'Para log_meal' },
-          calories: { type: 'number', description: 'Para log_meal' },
-          protein_g: { type: 'number', description: 'Para log_meal' },
-          carbs_g: { type: 'number', description: 'Para log_meal' },
-          fat_g: { type: 'number', description: 'Para log_meal' },
-          meal_type: { type: 'string', enum: ['breakfast', 'lunch', 'dinner', 'snack'] },
-          title: { type: 'string', description: 'Para add_task, create_project o add_project_item' },
-          deadline: { type: 'string', description: 'yyyy-mm-dd opcional para add_task' },
-          priority: { type: 'string', enum: ['low', 'medium', 'high'] },
-          summary: { type: 'string', description: 'Para create_project' },
-          project_id: { type: 'string', description: 'UUID del proyecto para add_project_item (null si va a Bandeja)' },
-          kind: { type: 'string', enum: ['doc', 'task', 'link', 'intake'] },
-          content: { type: 'string', description: 'Contenido o checklist (- [ ] ...) para add_project_item' },
-          url: { type: 'string', description: 'URL opcional para link/intake' },
-          tags: { type: 'array', items: { type: 'string' } },
-        },
-        required: ['type'],
-      },
-    },
-  },
-  required: ['reply', 'actions'],
-};
 
 Deno.serve(async (request) => {
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: corsHeaders });
@@ -83,6 +36,8 @@ Deno.serve(async (request) => {
     context?: Record<string, unknown>;
     imageBase64?: string | null;
     mimeType?: string | null;
+    audioBase64?: string | null;
+    audioMimeType?: string | null;
   };
   try {
     body = await request.json();
@@ -91,24 +46,28 @@ Deno.serve(async (request) => {
   }
 
   const prompt = typeof body.prompt === 'string' ? body.prompt.trim() : '';
-  if (!prompt || prompt.length > 8000) {
+  const audioBase64 = typeof body.audioBase64 === 'string' ? body.audioBase64.replace(/^data:[^;]+;base64,/, '') : '';
+  if ((!prompt && !audioBase64) || prompt.length > 8000 || audioBase64.length > 15_000_000) {
     return json(400, { ok: false, error: 'Escribe una consulta válida.' });
   }
 
   const requestedModel = typeof body.model === 'string' ? body.model.trim() : '';
   const model = MODEL_RE.test(requestedModel) ? requestedModel : DEFAULT_MODEL;
+  const effectivePrompt = prompt || 'Escucha el audio del usuario, transcribe brevemente lo que dice en "transcript", respóndele en "reply" y ejecuta las acciones solicitadas en "actions".';
   const contextText = body.context ? `\n\n[Contexto actual de Beacon]\n${JSON.stringify(body.context)}` : '';
-  const fullText = `${prompt}${contextText}`;
+  const fullText = `${effectivePrompt}${contextText}`;
 
   const imageBase64 = typeof body.imageBase64 === 'string' ? body.imageBase64.replace(/^data:[^;]+;base64,/, '') : '';
   const mimeType = typeof body.mimeType === 'string' && body.mimeType.startsWith('image/') ? body.mimeType : 'image/jpeg';
+  const audioMimeType = typeof body.audioMimeType === 'string' && body.audioMimeType.startsWith('audio/') ? body.audioMimeType : 'audio/mp4';
 
   try {
     const ai = new GoogleGenAI({ apiKey });
-    const input = imageBase64
+    const input = imageBase64 || audioBase64
       ? [
           { type: 'text' as const, text: fullText },
-          { type: 'image' as const, data: imageBase64, mime_type: mimeType },
+          ...(imageBase64 ? [{ type: 'image' as const, data: imageBase64, mime_type: mimeType }] : []),
+          ...(audioBase64 ? [{ type: 'audio' as const, data: audioBase64, mime_type: audioMimeType }] : []),
         ]
       : fullText;
 
@@ -132,6 +91,7 @@ Deno.serve(async (request) => {
       interactionId: interaction.id ?? null,
       model,
       reply: typeof parsed?.reply === 'string' ? parsed.reply : rawText,
+      transcript: typeof parsed?.transcript === 'string' && parsed.transcript.trim() ? parsed.transcript.trim() : null,
       actions: Array.isArray(parsed?.actions) ? parsed.actions : [],
     });
   } catch (error) {

@@ -62,6 +62,29 @@ const logHabit = async (
   return data as HabitLog;
 };
 
+export const setHabitCompleted = async (
+  userId: string,
+  habitId: string,
+  date: Date,
+  completed = true,
+): Promise<HabitLog> => {
+  const logDate = keyOf(date);
+  const { data: existing, error: existingError } = await supabase
+    .from('habit_logs')
+    .select('*')
+    .eq('user_id', userId)
+    .eq('habit_id', habitId)
+    .eq('log_date', logDate)
+    .maybeSingle();
+  if (existingError) throw existingError;
+  return logHabit(userId, {
+    habit_id: habitId,
+    log_date: logDate,
+    completed,
+    notes: existing?.notes ?? null,
+  });
+};
+
 export const toggleHabit = async (userId: string, habitId: string, date: Date): Promise<HabitLog> => {
   const logDate = keyOf(date);
   const { data: existing, error: existingError } = await supabase

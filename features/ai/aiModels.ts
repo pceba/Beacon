@@ -74,6 +74,19 @@ export type BeaconAiAction =
       content?: string | null;
       url?: string | null;
       tags?: string[];
+    }
+  | {
+      type: 'complete_habit';
+      habit_id?: string | null;
+      habit_name: string;
+      date?: string | null;
+    }
+  | {
+      type: 'log_workout_set';
+      exercise_name: string;
+      reps: number;
+      weight_kg?: number | null;
+      workout_name?: string | null;
     };
 
 const MODEL_RE = /^[a-z0-9][a-z0-9._-]{2,64}$/i;
@@ -101,5 +114,9 @@ export const describeAction = (action: BeaconAiAction): string => {
       return `Proyecto: ${action.title}`;
     case 'add_project_item':
       return `${action.kind === 'task' ? 'Tarea' : action.kind === 'link' ? 'Enlace' : 'Doc'}: ${action.title}`;
+    case 'complete_habit':
+      return `Hábito completado: ${action.habit_name}`;
+    case 'log_workout_set':
+      return `Serie: ${action.exercise_name} (${Math.round(action.reps)} reps${action.weight_kg != null && action.weight_kg > 0 ? ` · ${action.weight_kg} kg` : ''})`;
   }
 };
