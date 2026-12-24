@@ -10,10 +10,14 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/hoy.png" width="200" alt="Pantalla Hoy">
-  <img src="docs/screenshots/plan.png" width="200" alt="Pantalla Plan">
-  <img src="docs/screenshots/datos.png" width="200" alt="Pantalla Datos">
-  <img src="docs/screenshots/ajustes.png" width="200" alt="Pantalla Ajustes">
+  <img src="docs/screenshots/hoy.png" width="230" alt="Pantalla Hoy">
+  <img src="docs/screenshots/plan.png" width="230" alt="Pantalla Plan">
+  <img src="docs/screenshots/proyectos.png" width="230" alt="Pantalla Proyectos">
+</p>
+<p align="center">
+  <img src="docs/screenshots/datos.png" width="230" alt="Pantalla Datos">
+  <img src="docs/screenshots/anadir.png" width="230" alt="Hoja rápida Añadir">
+  <img src="docs/screenshots/ajustes.png" width="230" alt="Pantalla Ajustes">
 </p>
 
 > **Para agentes y colaboradores:** consulta [PROGRESS.md](PROGRESS.md) para ver el estado exacto del proyecto, el historial de mejoras, el sistema visual actual y las restricciones del repositorio.
