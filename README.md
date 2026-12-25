@@ -5,6 +5,10 @@
 <h1 align="center">Beacon</h1>
 
 <p align="center">
+  <a href="https://github.com/pceba/Beacon/actions/workflows/ci.yml"><img src="https://github.com/pceba/Beacon/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+</p>
+
+<p align="center">
   Salud, hábitos, entreno, proyectos y tareas en un solo espacio sereno.<br>
   App personal para Android (HyperOS) y Web, con Claude por MCP y asistente IA opcional mediante Edge Functions.
 </p>
@@ -37,7 +41,7 @@
 - **Hoja `+` (Añadir)**: panel rápido en obsidiana arquitectónica con cápsula de agua (`+250`, `+500`, `+1 L`), tablero 2×2 espejo de `Hoy` y accesos rápidos de Plan y Nota.
 - **Recordatorios inteligentes**: avisos locales de agua, hábitos, tareas y resumen del domingo que omiten el aviso de hoy automáticamente si ya cumpliste el objetivo antes de la hora programada.
 - **Copia de seguridad completa y restauración JSON**: funcionamiento sin conexión con respaldo local (`lib/localStore.ts`), sincronización automática con Supabase al volver la red, exportación **JSON** completa (incluye tablas hijas de entreno: `workout_exercises`, `workout_sets` y `workout_template_exercises`), **restauración validada desde JSON** (archivo en Web o portapapeles en móvil) con confirmación previa y confirmación antes de cargar datos de prueba.
-- **Asistente IA opcional y Claude por MCP**: `GeminiSheet` conectado a la Edge Function `beacon-ai` con el contexto de hoy y del proyecto activo (sin claves en el cliente), y servidor MCP remoto (`lifepp-mcp`) para hablar con Beacon desde `claude.ai`.
+- **Asistente IA con voz (Push-to-Talk) y Claude por MCP**: `GeminiSheet` conectado a la Edge Function `beacon-ai` con entrada/salida de voz Push-to-Talk (`voiceRecorder.ts`, `voiceSpeech.ts`), acciones directas sobre hábitos y entrenos (`executeAiActions.ts`), evaluaciones reproducibles (`scripts/eval-beacon-ai.mjs`) y servidor MCP remoto (`lifepp-mcp`) para hablar con Beacon desde `claude.ai`.
 
 ---
 
@@ -78,7 +82,7 @@ features/
   insights/                    Datos, KPIs, motor local de Patrones (buildPatterns.ts) y secciones
   training/                    entreno en vivo, rutinas, historial, sobrecarga progresiva y máquinas de sesión
   nutrition/                   escáner nutricional y parser local offline
-  ai/                          GeminiSheet y ejecución de acciones de IA
+  ai/                          GeminiSheet, voz Push-to-Talk, modelos y acciones de IA
 screens/
   log/                         Comida, Sueño, Cuerpo/Peso y Progreso por ejercicio
   modals/                      Ajustes (con backup/restauración), Hábito, Nota y Tarea
@@ -91,6 +95,7 @@ services/                      servicios por tabla, preferencias, recordatorios,
 lib/                           cliente Supabase con fallback local, syncState, machine, query, haptics, toast
 utils/                         dayBrief, exerciseProgress, streak, weeklySummary, fechas y formato
 __tests__/                     20 suites Jest (135 tests) sobre lógica pura, máquinas, backup y motor local
+scripts/                       utilidades y suite de evaluación del asistente IA (eval-beacon-ai.mjs)
 docs/                          DESIGN.md, STATE_MACHINES.md, DEPLOY.md, PERF.md, mockups y capturas
 supabase/                      schema.sql, setup.sql, 7 migraciones, seeds y Edge Functions
 ```
