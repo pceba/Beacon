@@ -6,6 +6,7 @@
 
 <p align="center">
   <a href="https://github.com/pceba/Beacon/actions/workflows/ci.yml"><img src="https://github.com/pceba/Beacon/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="License: MIT"></a>
 </p>
 
 <p align="center">
@@ -96,7 +97,7 @@ lib/                           cliente Supabase con fallback local, syncState, m
 utils/                         dayBrief, exerciseProgress, streak, weeklySummary, fechas y formato
 __tests__/                     20 suites Jest (135 tests) sobre lógica pura, máquinas, backup y motor local
 scripts/                       utilidades y suite de evaluación del asistente IA (eval-beacon-ai.mjs)
-docs/                          DESIGN.md, STATE_MACHINES.md, DEPLOY.md, PERF.md, mockups y capturas
+docs/                          DESIGN.md, STATE_MACHINES.md, DEPLOY.md, PERF.md, capturas y branding
 supabase/                      schema.sql, setup.sql, 7 migraciones, seeds y Edge Functions
 ```
 
@@ -150,3 +151,9 @@ La app se llamó Capalot y después Lifepp. Estos identificadores internos deben
 - Claves de almacenamiento `lifepp_*` (contienen preferencias, recordatorios y base local).
 - Edge Function `lifepp-mcp` (su URL vive en el enlace del conector de Claude).
 - Ninguna clave de API de IA en el cliente: `beacon-ai` y `nutrition-scan` corren en Supabase Edge Functions, mientras que `buildPatterns`, `dayBrief` y `progressionEngine` se calculan 100 % en el dispositivo.
+
+---
+
+## Licencia
+
+Este proyecto se distribuye bajo la licencia [MIT](LICENSE).
